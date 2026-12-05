@@ -158,13 +158,13 @@ The included utility scripts make deploying and managing Loki simpler:
 
 ```bash
 # Deploy Loki using the management script
-./manage-svc loki deploy
+./svc-manage.sh loki deploy
 
 # Verify Loki is working correctly
-./svc-exec loki verify
+./svc-manage.sh loki verify
 
 # Deploy to a specific host
-./manage-svc -h logserver01 loki deploy
+./svc-manage.sh -h logserver01 loki deploy
 ```
 
 ### Configuration with S3 Storage
@@ -249,7 +249,7 @@ Common issues and solutions:
 1. **Service fails to start**
    - Check logs with `journalctl -u loki`
    - Verify configuration with `loki -config.file /etc/loki/config.yml -print-config-stderr`
-   - Use the verification script: `./svc-exec loki verify`
+   - Use the verification script: `./svc-manage.sh loki verify`
 
 2. **Storage connectivity issues**
    - For S3: verify endpoint, credentials, and bucket existence
@@ -262,69 +262,34 @@ Common issues and solutions:
    - Consider adjusting query limits in configuration
 
 4. **Need to quickly reinstall the service**
-   - Use the management script: `./manage-svc loki remove && ./manage-svc loki deploy`
+   - Use the management script: `./svc-manage.sh loki remove && ./svc-manage.sh loki deploy`
 
 ## Utility Scripts
 
 This role can be easily managed using the following utility scripts included in the project:
 
-### manage-svc.sh
+### svc-manage.sh
 
-This script helps manage service deployment states using dynamically generated Ansible playbooks.
+One script for lifecycle and tasks, using dynamically generated playbooks. Run from the collection root.
 
 ```bash
-Usage: manage-svc [-h HOST] <service> <action>
+Usage: svc-manage.sh [-i INVENTORY] [-h HOST] [-y] [-K] <service> <command> [ansible-playbook args]
 
-Options:
-  -h HOST    Target host from inventory (default: uses hosts defined in role)
+  -i INVENTORY   Inventory file or directory (default: $SOLTI_INVENTORY)
+  -h HOST        Target (default: <service>_svc group, or the only host of a single-host inventory)
+  -y             Skip safety prompts
+  -K             Use sudo for task commands (state commands always do)
 
-Services:
-  - loki
-  - alloy
-  - influxdb
-  - telegraf
-
-Actions:
-  - prepare
-  - deploy
-  - install  # Alias for deploy
-  - remove
+State commands:  deploy, remove (DELETE_DATA=true also removes data)
+Task commands:   any file in roles/<service>/tasks/ (verify, verify1, ...)
 ```
 
 **Examples:**
 
 ```bash
-# Deploy Loki to default hosts
-./manage-svc loki deploy
-
-# Remove Loki from a specific host
-./manage-svc -h logserver01 loki remove
-```
-
-### svc-exec.sh
-
-This script executes specific tasks within a role for targeted operations like verification or configuration.
-
-```bash
-Usage: svc-exec [-K] [-h HOST] <service> [entry]
-
-Options:
-  -K        - Prompt for sudo password (needed for some operations)
-  -h HOST   - Target specific host from inventory
-
-Parameters:
-  service   - The service to manage
-  entry     - The entry point task (default: verify)
-```
-
-**Examples:**
-
-```bash
-# Run verification tasks for Loki on default hosts
-./svc-exec loki verify
-
-# Run specific verification task on a particular host
-./svc-exec -h logserver01 loki verify1
+./svc-manage.sh -i inventory/hosts/logserver01.yml loki deploy
+./svc-manage.sh -i inventory/hosts/logserver01.yml -K loki verify     # verify reads root-owned paths
+./svc-manage.sh -i inventory/hosts/logserver01.yml loki remove
 ```
 
 ## Performance Considerations

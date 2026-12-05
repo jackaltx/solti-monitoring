@@ -165,13 +165,13 @@ The included utility scripts make deploying and managing Alloy simpler:
 
 ```bash
 # Deploy Alloy using the management script
-./manage-svc alloy deploy
+./svc-manage.sh alloy deploy
 
 # Verify Alloy is working correctly
-./svc-exec alloy verify
+./svc-manage.sh alloy verify
 
 # Deploy to a specific host
-./manage-svc -h monitoring01 alloy deploy
+./svc-manage.sh -h monitoring01 alloy deploy
 ```
 
 ### Comprehensive Configuration
@@ -706,13 +706,13 @@ Common issues and solutions:
 1. **Service fails to start**
    - Check logs with `journalctl -u alloy`
    - Verify configuration with `alloy --config.file /etc/alloy/config.alloy --config.expand-env --config.check`
-   - Use the verification script: `./svc-exec alloy verify`
+   - Use the verification script: `./svc-manage.sh alloy verify`
 
 2. **No logs being collected**
    - Verify Loki endpoint is correct and accessible
    - Check network connectivity to Loki endpoint
    - Verify file paths and permissions
-   - Use `./svc-exec alloy verify1` for deeper connection checks
+   - Use `./svc-manage.sh alloy verify1` for deeper connection checks
 
 3. **High CPU/memory usage**
    - Check for excessive log volume
@@ -720,12 +720,12 @@ Common issues and solutions:
    - Consider increasing system resources
 
 4. **Need to quickly reinstall the service**
-   - Use the management script: `./manage-svc alloy remove && ./manage-svc alloy deploy`
+   - Use the management script: `./svc-manage.sh alloy remove && ./svc-manage.sh alloy deploy`
 
 5. **Connection to Loki failing**
    - Verify network connectivity: `ss -ntp '( dst = :3100 )'`
    - Check Loki service is running properly
-   - Use `./svc-exec -K alloy verify` to run comprehensive checks
+   - Use `./svc-manage.sh -K alloy verify` to run comprehensive checks
 
 ## Testing Configuration Changes Safely
 
@@ -829,7 +829,7 @@ MIT
 
 ## Development Tools
 
-**Note for collection developers:** Helper scripts (`manage-svc.sh`, `svc-exec.sh`) are available in the parent repository for rapid role testing during development. See `.claude/DEVELOPMENT.md` for details.
+**Note for collection developers:** `svc-manage.sh` at the collection root generates playbooks for rapid role testing (`deploy`, `remove`, or any task file such as `verify`).
 
 End users should create their own orchestration playbooks using standard Ansible patterns as shown in the examples above.
 

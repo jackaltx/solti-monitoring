@@ -5,8 +5,8 @@
 ### 1. Deploy Service
 
 ```bash
-cd mylab
-./manage-svc.sh influxdb deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh influxdb deploy
 ```
 
 **Expected Results:**
@@ -21,8 +21,8 @@ cd mylab
 
 ```bash
 # Automated verification
-cd mylab
-./svc-exec.sh influxdb verify
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh influxdb verify
 
 # Manual checks
 systemctl status influxdb
@@ -324,8 +324,8 @@ influxdb_password: "generated"
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh influxdb deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh influxdb deploy
 ```
 
 **Verify:**
@@ -364,8 +364,8 @@ influxdb_buckets:
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh influxdb deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh influxdb deploy
 ```
 
 **Verify:**
@@ -387,8 +387,8 @@ influxdb_s3_bucket: "influx-data"
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh influxdb deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh influxdb deploy
 ```
 
 **Verify:**
@@ -422,8 +422,8 @@ sudo chown influxdb:influxdb /mnt/influxdb-data
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh influxdb deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh influxdb deploy
 ```
 
 **Verify:**
@@ -450,8 +450,8 @@ influxdb_force_configure: true
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh influxdb deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh influxdb deploy
 ```
 
 **What Happens:**
@@ -557,8 +557,8 @@ curl -H "Authorization: Token your-token-here" \
 
 ```bash
 # Deploy both services
-./manage-svc.sh influxdb deploy
-./manage-svc.sh telegraf deploy
+./svc-manage.sh influxdb deploy
+./svc-manage.sh telegraf deploy
 
 # Check Telegraf writing to InfluxDB
 influx query 'from(bucket:"telegraf")
@@ -842,8 +842,8 @@ influxdb_s3_access_key: "NEW_KEY"
 influxdb_s3_secret_key: "NEW_SECRET"
 
 # Redeploy
-cd mylab
-./manage-svc.sh influxdb deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh influxdb deploy
 ```
 
 ## Data Management

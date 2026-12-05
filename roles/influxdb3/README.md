@@ -52,7 +52,7 @@ influxdb3_force_configure: false  # Force reconfiguration (regenerate token)
 
 ```bash
 # Safe removal - uninstalls package, preserves config and data
-./manage-svc.sh -h myhost influxdb3 remove
+./svc-manage.sh -h myhost influxdb3 remove
 
 # Remove service and config, keep data (useful for testing)
 ansible-playbook playbook.yml -e "influxdb3_state=absent influxdb3_delete_config=true"
@@ -174,10 +174,10 @@ From the `mylab/` orchestrator directory:
 
 ```bash
 # Deploy
-./manage-svc.sh -h test-host influxdb3 deploy
+./svc-manage.sh -h test-host influxdb3 deploy
 
 # Verify
-./svc-exec.sh -h test-host influxdb3 verify
+./svc-manage.sh -h test-host influxdb3 verify
 ```
 
 ## Phase 1 Limitations

@@ -60,8 +60,7 @@ Recently the project started to focus on "active response" technologies.
   - System-level verification of the entire stack
 
 - **Utility Scripts**: Purpose-built scripts for efficient operations
-  - `manage-svc.sh`: Service lifecycle management
-  - `svc-exec.sh`: Task-oriented service operations
+  - `svc-manage.sh`: Service lifecycle (deploy/remove) and any role task (verify/verify1/...)
   - Integration test runners and reporting tools
 
 ## Getting Started
@@ -133,29 +132,32 @@ ansible-galaxy collection install jackaltx.solti_monitoring
 This builds a dynamic playbook to manage a service.
 
 ```bash
-$ ./manage-svc.sh 
-Usage: manage-svc.sh [-h HOST] <service> <action>
+$ ./svc-manage.sh
+Usage: svc-manage.sh [-i INVENTORY] [-h HOST] [-y] [-K] <service> <command> [ansible-playbook args]
 
-Services: loki, alloy, influxdb, telegraf
-Actions: remove, install, deploy, prepare
+Services: alloy, influxdb, influxdb3, loki, telegraf
+State commands: deploy, remove
+Task commands: any file in roles/<service>/tasks/ (verify, verify1, ...)
 ```
+
+The inventory comes from `-i` or `$SOLTI_INVENTORY`.
 
 Deploy using inventory default groups:
 
 ```bash
 # Deploy a metrics server
-./manage-svc.sh influxdb deploy
+./svc-manage.sh influxdb deploy
 
 # Deploy a log server
-./manage-svc.sh loki deploy
+./svc-manage.sh loki deploy
 ```
 
 Or target specific hosts:
 
 ```bash
 # Deploy clients to specific hosts
-./manage-svc.sh -h client01 telegraf deploy
-./manage-svc.sh -h client01 alloy deploy
+./svc-manage.sh -h client01 telegraf deploy
+./svc-manage.sh -h client01 alloy deploy
 ```
 
 ### Complete Stack Deployment
@@ -341,26 +343,22 @@ The multi-layered verification system provides confidence in deployment:
 
 ```bash
 # Run verification for Loki
-./svc-exec.sh loki verify
+./svc-manage.sh loki verify
 
 # Run extended verification
-./svc-exec.sh loki verify1
+./svc-manage.sh loki verify1
 
 # Run specific tasks
-./svc-exec.sh influxdb backup
+./svc-manage.sh influxdb backup
 ```
 
 ## Utility Scripts
 
-### manage-svc.sh
+### svc-manage.sh
 
-Service lifecycle management with dynamically generated playbooks.
-
-### svc-exec.sh  
-
-Task-oriented service operations for verification and maintenance.
-
-Both scripts provide convenient ways to manage the monitoring stack without manually creating playbooks.
+One generator for both state commands (`deploy`/`remove`, run `main.yml` with become) and task
+commands (any `tasks/<file>.yml` via `tasks_from`, no become unless `-K`). Add a capability by
+dropping a task file into the role; the script needs no change.
 
 ## License
 

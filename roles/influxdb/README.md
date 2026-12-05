@@ -174,13 +174,13 @@ The included utility scripts make deploying and managing InfluxDB simpler:
 
 ```bash
 # Deploy InfluxDB using the management script
-./manage-svc influxdb deploy
+./svc-manage.sh influxdb deploy
 
 # Verify InfluxDB is working correctly
-./svc-exec influxdb verify
+./svc-manage.sh influxdb verify
 
 # Deploy to a specific host
-./manage-svc -h dbserver01 influxdb deploy
+./svc-manage.sh -h dbserver01 influxdb deploy
 ```
 
 ### Configuration with S3 Storage
@@ -265,7 +265,7 @@ Common issues and solutions:
 1. **Service fails to start**
    - Check logs with `journalctl -u influxdb`
    - Verify configuration with `influxd config`
-   - Use the verification script: `./svc-exec influxdb verify`
+   - Use the verification script: `./svc-manage.sh influxdb verify`
 
 2. **Cannot connect to database**
    - Verify the service is running: `systemctl status influxdb`
@@ -282,69 +282,35 @@ Common issues and solutions:
    - For S3: verify endpoint, credentials, and bucket existence
 
 5. **Need to quickly reinstall the service**
-   - Use the management script: `./manage-svc influxdb remove && ./manage-svc influxdb deploy`
+   - Use the management script: `./svc-manage.sh influxdb remove && ./svc-manage.sh influxdb deploy`
 
 ## Utility Scripts
 
 This role can be easily managed using the following utility scripts included in the project:
 
-### manage-svc.sh
+### svc-manage.sh
 
-This script helps manage service deployment states using dynamically generated Ansible playbooks.
+One script for lifecycle and tasks, using dynamically generated playbooks. Run from the collection root.
 
 ```bash
-Usage: manage-svc [-h HOST] <service> <action>
+Usage: svc-manage.sh [-i INVENTORY] [-h HOST] [-y] [-K] <service> <command> [ansible-playbook args]
 
-Options:
-  -h HOST    Target host from inventory (default: uses hosts defined in role)
+  -i INVENTORY   Inventory file or directory (default: $SOLTI_INVENTORY)
+  -h HOST        Target (default: <service>_svc group, or the only host of a single-host inventory)
+  -y             Skip safety prompts
+  -K             Use sudo for task commands (state commands always do)
 
-Services:
-  - loki
-  - alloy
-  - influxdb
-  - telegraf
-
-Actions:
-  - prepare
-  - deploy
-  - install  # Alias for deploy
-  - remove
+State commands:  deploy, remove (DELETE_DATA=true also removes data)
+Task commands:   any file in roles/<service>/tasks/ (verify, verify1, ...)
 ```
 
 **Examples:**
 
 ```bash
-# Deploy InfluxDB to default hosts
-./manage-svc influxdb deploy
-
-# Remove InfluxDB from a specific host
-./manage-svc -h dbserver01 influxdb remove
-```
-
-### svc-exec.sh
-
-This script executes specific tasks within a role for targeted operations like verification or configuration.
-
-```bash
-Usage: svc-exec [-K] [-h HOST] <service> [entry]
-
-Options:
-  -K        - Prompt for sudo password (needed for some operations)
-  -h HOST   - Target specific host from inventory
-
-Parameters:
-  service   - The service to manage
-  entry     - The entry point task (default: verify)
-```
-
-**Examples:**
-
-```bash
-# Run verification tasks for InfluxDB on default hosts
-./svc-exec influxdb verify
-
-# Initialize the database on a particular host
-./svc-exec -K -h dbserver01 influxdb initializedb
+./svc-manage.sh -i inventory/hosts/dbserver01.yml influxdb deploy
+./svc-manage.sh -i inventory/hosts/dbserver01.yml -K influxdb verify     # verify reads root-owned paths
+./svc-manage.sh -i inventory/hosts/dbserver01.yml -K influxdb initializedb
+./svc-manage.sh -i inventory/hosts/dbserver01.yml influxdb remove
 ```
 
 ## Performance Considerations

@@ -5,8 +5,8 @@
 ### 1. Deploy Service
 
 ```bash
-cd mylab
-./manage-svc.sh telegraf deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh telegraf deploy
 ```
 
 **Expected Results:**
@@ -22,8 +22,8 @@ cd mylab
 
 ```bash
 # Automated verification
-cd mylab
-./svc-exec.sh telegraf verify
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh telegraf verify
 
 # Manual checks
 systemctl status telegraf
@@ -490,7 +490,7 @@ Test the `telegraf_clean_inputs` option:
 sudo touch /etc/telegraf/telegraf.d/test-old-config.conf
 
 # Deploy with cleanup
-cd mylab
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
 # Edit playbook or use extra vars:
 ansible-playbook -i inventory.yml -l target_host \
   -e telegraf_clean_inputs=true \
@@ -521,8 +521,8 @@ telgraf2influxdb_configs:
 **Deploy**:
 
 ```bash
-cd mylab
-./manage-svc.sh telegraf deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh telegraf deploy
 ```
 
 **Verify**:
@@ -558,8 +558,8 @@ telgraf2influxdb_configs:
 **Deploy**:
 
 ```bash
-cd mylab
-./manage-svc.sh -h fleur telegraf deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh -h fleur telegraf deploy
 ```
 
 **Verify**:
@@ -586,8 +586,8 @@ telegraf_outputs: ['monitor2']
 **Deploy**:
 
 ```bash
-cd mylab
-./manage-svc.sh -h webserver telegraf deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh -h webserver telegraf deploy
 ```
 
 **Verify**:
@@ -616,9 +616,9 @@ alloy_custom_args: "--server.http.listen-addr=127.0.0.1:12345"
 
 ```bash
 # Deploy both roles
-cd mylab
-./manage-svc.sh -h fleur alloy deploy
-./manage-svc.sh -h fleur telegraf deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh -h fleur alloy deploy
+./svc-manage.sh -h fleur telegraf deploy
 ```
 
 **Verify**:
@@ -805,8 +805,8 @@ telnet monitor11.example.com 8086
 ansible-vault edit group_vars/all/telegraf2influx-configs.yml
 
 # Redeploy
-cd mylab
-./manage-svc.sh telegraf deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh telegraf deploy
 ```
 
 ### "no such host" or DNS errors
