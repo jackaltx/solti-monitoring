@@ -15,23 +15,23 @@
     content: |
       ---
       type: test-run
-      distribution: {{ ansible_distribution }} {{ ansible_distribution_major_version }}
+      distribution: {{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }}
       timestamp: {{ verify_timestamp }}
       overall_status: {{ 'FAILED' if all_verify_failed.values() | select('true') | list | length > 0 else 'PASSED' }}
       capabilities_tested: {{ testing_capabilities | to_json }}
       tags:
         - test-run
-        - {{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}
-        - {{ ansible_date_time.date }}
+        - {{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}
+        - {{ ansible_facts.date_time.date }}
       ---
 
-      # Test Run: {{ ansible_distribution }} {{ ansible_distribution_major_version }}
+      # Test Run: {{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }}
 
-      **Date**: {{ ansible_date_time.date }}
-      **Time**: {{ ansible_date_time.time }}
+      **Date**: {{ ansible_facts.date_time.date }}
+      **Time**: {{ ansible_facts.date_time.time }}
       **Status**: {{ 'FAILED' if all_verify_failed.values() | select('true') | list | length > 0 else 'PASSED' }}
 
-      [[../../{{ (ansible_distribution ~ ' ' ~ ansible_distribution_major_version) | replace(' ', '-') }}-Index|← Back to {{ ansible_distribution }} {{ ansible_distribution_major_version }} Index]]
+      [[../../{{ (ansible_facts.distribution ~ ' ' ~ ansible_facts.distribution_major_version) | replace(' ', '-') }}-Index|← Back to {{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }} Index]]
       [[../../index|← Back to All Runs]]
 
       ## Capabilities Tested

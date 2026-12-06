@@ -60,7 +60,7 @@
               influxdb3_database: "{{ influxdb3_database }}"
               influxdb3_endpoint: "http://{{ inventory_hostname }}:{{ influxdb3_port }}"
               influxdb3_databases: {{ influxdb3_databases | to_json }}
-            dest: "{{ project_root | default(playbook_dir) }}/data/influxdb3-tokens-{{ inventory_hostname }}-{{ ansible_date_time.epoch }}.yml"
+            dest: "{{ project_root | default(playbook_dir) }}/data/influxdb3-tokens-{{ inventory_hostname }}-{{ ansible_facts.date_time.epoch }}.yml"
             mode: "0600"
           delegate_to: localhost
 
@@ -68,7 +68,7 @@
           become: false
           ansible.builtin.copy:
             content: "{{ influxdb3_generated_token }}"
-            dest: "{{ project_root | default(playbook_dir) }}/data/influxdb3-admin-access-{{ inventory_hostname }}-{{ ansible_date_time.epoch }}.txt"
+            dest: "{{ project_root | default(playbook_dir) }}/data/influxdb3-admin-access-{{ inventory_hostname }}-{{ ansible_facts.date_time.epoch }}.txt"
             mode: "0600"
           delegate_to: localhost
 
@@ -79,7 +79,7 @@
           Databases: {{ influxdb3_databases | join(', ') }}
           Admin token saved to: /root/.influxdb3-credentials
           {% if not influxdb3_test %}
-          Local credentials saved to: {{ project_root | default(playbook_dir) }}/data/influxdb3-tokens-{{ inventory_hostname }}-{{ ansible_date_time.epoch }}.yml
+          Local credentials saved to: {{ project_root | default(playbook_dir) }}/data/influxdb3-tokens-{{ inventory_hostname }}-{{ ansible_facts.date_time.epoch }}.yml
           {% endif %}
           Port: {{ influxdb3_port }}
 

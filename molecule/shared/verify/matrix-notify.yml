@@ -57,10 +57,10 @@
       ansible.builtin.set_fact:
         verify_event:
           schema: "verify.{{ 'fail' if verification_failed else 'pass' }}.v1"
-          timestamp: "{{ ansible_date_time.iso8601 }}"
-          source: "molecule/{{ ansible_distribution | lower }}/{{ lookup('env', 'MOLECULE_SCENARIO_NAME') | default('default') }}"
-          distribution: "{{ ansible_distribution | default('unknown') }}_{{ ansible_distribution_version | default('unknown') }}"
-          hostname: "{{ ansible_hostname | default('unknown') }}"
+          timestamp: "{{ ansible_facts.date_time.iso8601 }}"
+          source: "molecule/{{ ansible_facts.distribution | lower }}/{{ lookup('env', 'MOLECULE_SCENARIO_NAME') | default('default') }}"
+          distribution: "{{ ansible_facts.distribution | default('unknown') }}_{{ ansible_facts.distribution_version | default('unknown') }}"
+          hostname: "{{ ansible_facts.hostname | default('unknown') }}"
           summary:
             total_services: "{{ all_verify_results | length }}"
             failed_services: "{{ failed_services | length }}"

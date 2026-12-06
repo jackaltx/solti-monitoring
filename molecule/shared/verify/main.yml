@@ -36,7 +36,7 @@
 
     - name: Ensure distribution-specific directory exists
       ansible.builtin.file:
-        path: "{{ report_root }}/{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}"
+        path: "{{ report_root }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}"
         state: directory
         mode: "0755"
       delegate_to: localhost
@@ -55,8 +55,8 @@
 
     - name: Generate Obsidian run directory name
       ansible.builtin.set_fact:
-        obsidian_run_timestamp: "{{ ansible_date_time.date }}-{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}-{{ ansible_date_time.time | replace(':', '') }}"
-        obsidian_run_dir: "{{ report_root }}/obsidian/runs/{{ ansible_date_time.date }}-{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}-{{ ansible_date_time.time | replace(':', '') }}"
+        obsidian_run_timestamp: "{{ ansible_facts.date_time.date }}-{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}-{{ ansible_facts.date_time.time | replace(':', '') }}"
+        obsidian_run_dir: "{{ report_root }}/obsidian/runs/{{ ansible_facts.date_time.date }}-{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}-{{ ansible_facts.date_time.time | replace(':', '') }}"
 
     - name: Create Obsidian run directory
       ansible.builtin.file:

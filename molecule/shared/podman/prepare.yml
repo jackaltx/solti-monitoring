@@ -66,8 +66,8 @@
     - name: Debug system info
       debug:
         msg:
-          - "Distribution: {{ ansible_distribution }}"
-          - "Package Manager: {{ ansible_pkg_mgr }}"
+          - "Distribution: {{ ansible_facts.distribution }}"
+          - "Package Manager: {{ ansible_facts.pkg_mgr }}"
 
     # ..................................................................................
     - name: Debug Molecule environment vars
@@ -121,7 +121,7 @@
             testing_capabilities
             | map('extract', monitoring_capabilities)
             | map(attribute='required_packages')
-            | map(attribute=ansible_os_family)
+            | map(attribute=ansible_facts.os_family)
             | flatten
             | unique
             | list
@@ -138,7 +138,7 @@
     # ..................................................................................
     - name: Handle Debian/Ubuntu systems
       when:
-        - ansible_os_family == "Debian"
+        - ansible_facts.os_family == "Debian"
         - not on_github
       block:
         - name: Install required Debian packages
@@ -155,7 +155,7 @@
     # ..................................................................................
     - name: Handle RedHat systems
       when:
-        - ansible_os_family == "RedHat"
+        - ansible_facts.os_family == "RedHat"
         - not on_github
       block:
         - name: Install required RedHat packages
@@ -208,7 +208,7 @@
             mode: "0755"
 
         - name: Configure systemd by distribution
-          include_tasks: "systemd-{{ ansible_os_family }}.yml"
+          include_tasks: "systemd-{{ ansible_facts.os_family }}.yml"
 
         - name: Wait for dbus socket
           wait_for:

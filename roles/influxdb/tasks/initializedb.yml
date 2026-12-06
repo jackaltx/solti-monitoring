@@ -152,7 +152,7 @@
           become: false
           ansible.builtin.copy:
             content: "{{ influxdb_auth_list | to_nice_yaml }}"
-            dest: '{{ project_root }}/data/influx-tokens-{{ ansible_hostname }}-{{ lookup(''pipe'', ''date "+%Y%m%d-%H%M%S"'') }}.yml'
+            dest: '{{ project_root }}/data/influx-tokens-{{ ansible_facts.hostname }}-{{ lookup(''pipe'', ''date "+%Y%m%d-%H%M%S"'') }}.yml'
             owner: "{{ lookup('env', 'USER') }}"
             mode: "0600"
           delegate_to: localhost
@@ -165,7 +165,7 @@
               # Created: {{ lookup('pipe', 'date "+%Y-%m-%d %H:%M:%S"') }}
               Username: {{ influxdb_username }}
               password: {{ influxdb_password }}
-            dest: '{{ project_root }}/data/influx-webui-access-{{ ansible_hostname }}-{{ lookup(''pipe'', ''date "+%Y%m%d-%H%M%S"'') }}.txt'
+            dest: '{{ project_root }}/data/influx-webui-access-{{ ansible_facts.hostname }}-{{ lookup(''pipe'', ''date "+%Y%m%d-%H%M%S"'') }}.txt'
             owner: "{{ lookup('env', 'USER') }}"
             mode: "0600"
           delegate_to: localhost
@@ -212,7 +212,7 @@
         - name: Create a token file in the local data directory
           ansible.builtin.copy:
             content: "{{ influxdb_auth_list | to_nice_yaml }}"
-            dest: "{{ project_root }}/data/influx-tokens-{{ ansible_hostname }}.yml"
+            dest: "{{ project_root }}/data/influx-tokens-{{ ansible_facts.hostname }}.yml"
             owner: "{{ lookup('env', 'USER') }}"
             mode: "0600"
 
@@ -221,7 +221,7 @@
             content: |
               Username: {{ influxdb_username }}
               Password: {{ influxdb_password }}
-            dest: "{{ project_root }}/data/influx-webui-access-{{ ansible_hostname }}.txt"
+            dest: "{{ project_root }}/data/influx-webui-access-{{ ansible_facts.hostname }}.txt"
             owner: "{{ lookup('env', 'USER') }}"
             mode: "0600"
 

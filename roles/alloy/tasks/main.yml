@@ -7,7 +7,7 @@
   block:
     - name: Package install
       ansible.builtin.include_tasks:
-        file: "../../shared/grafana/tasks/{{ ansible_os_family }}-install.yml"
+        file: "../../shared/grafana/tasks/{{ ansible_facts.os_family }}-install.yml"
       vars:
         package: alloy
 
@@ -57,7 +57,7 @@
   block:
     - name: Package remove
       ansible.builtin.include_tasks:
-        file: "../../shared/any/tasks/{{ ansible_distribution }}-rm.yml"
+        file: "../../shared/any/tasks/{{ ansible_facts.distribution }}-rm.yml"
       vars:
         package: alloy
         service_name: alloy.service

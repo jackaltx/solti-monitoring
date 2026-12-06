@@ -4,6 +4,10 @@
 # - logs_verify_failed: boolean indicating if any verification check failed
 # - logs_test_results: formatted string containing full test results and system status
 #
+- name: Set output location for test results (distro with major version)
+  ansible.builtin.set_fact:
+    distro_results_dir: "{{ report_root }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}"
+
 - name: Verify logging system components
   block:
     #
@@ -120,9 +124,6 @@
       set_fact:
         all_verify_failed: "{{ all_verify_failed | combine({'logs': logs_verify_failed}) }}"
 
-    - name: set output location directory for test results (distro with major version)
-      ansible.builtin.set_fact:
-        distro_results_dir: "{{ report_root }}/{{ ansible_facts['distribution'] | lower }}{{ ansible_facts['distribution_major_version'] }}"
 
     # .......................................................................
     # .......................................................................
@@ -145,7 +146,7 @@
           delegate_to: localhost
           ansible.builtin.copy:
             content: "{{ logs_test_results }}"
-            dest: "{{ distro_results_dir }}/log-collection-{{ ansible_date_time.epoch }}-1.yml"
+            dest: "{{ distro_results_dir }}/log-collection-{{ ansible_facts.date_time.epoch }}-1.yml"
             mode: "0644"
 
   # ......................................................................................................
@@ -154,6 +155,15 @@
     - name: Record verification failure
       ansible.builtin.set_fact:
         logs_verify_failed: true
+        all_verify_failed: "{{ all_verify_failed | default({}) | combine({'logs': true}) }}"
+
+    - name: Ensure local directory for the failure record
+      become: false
+      delegate_to: localhost
+      ansible.builtin.file:
+        path: "{{ distro_results_dir }}"
+        state: directory
+        mode: "0755"
 
     - name: Log verification failure details
       become: false
@@ -161,8 +171,9 @@
       ansible.builtin.copy:
         content: |
           verify_result: failed
-          error: Unexpected failure during verification process
+          failed_task: {{ ansible_failed_task.name | default('unknown') | to_json }}
+          error: {{ ansible_failed_result.msg | default('unknown') | to_json }}
           timestamp: {{ verify_timestamp }}
-          distribution: {{ ansible_distribution | lower }}
-        dest: "{{ distro_results_dir }}/verify-logs-failure-{{ ansible_date_time.epoch }}-1.yml"
+          distribution: {{ ansible_facts.distribution | lower }}
+        dest: "{{ distro_results_dir }}/verify-logs-failure-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"

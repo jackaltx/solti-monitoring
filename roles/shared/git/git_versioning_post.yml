@@ -15,7 +15,7 @@
   shell:
     cmd: |
       git add -A
-      git commit -m "{{ versioning.commit_msg | default('Configuration updated by Ansible on ' + ansible_date_time.iso8601) }}" || true
+      git commit -m "{{ versioning.commit_msg | default('Configuration updated by Ansible on ' + ansible_facts.date_time.iso8601) }}" || true
     chdir: "{{ versioning.repository_path }}"
   changed_when: false
   ignore_errors: true # In case there are no changes to commit

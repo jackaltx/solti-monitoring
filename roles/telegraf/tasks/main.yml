@@ -15,7 +15,7 @@
   block:
     - name: Package install
       ansible.builtin.include_tasks:
-        file: "../../shared/influxdb/tasks/{{ ansible_os_family }}-install.yml"
+        file: "../../shared/influxdb/tasks/{{ ansible_facts.os_family }}-install.yml"
       vars:
         package: telegraf
 
@@ -62,7 +62,7 @@
   block:
     - name: Package remove
       ansible.builtin.include_tasks:
-        file: "../../shared/any/tasks/{{ ansible_os_family }}-rm.yml"
+        file: "../../shared/any/tasks/{{ ansible_facts.os_family }}-rm.yml"
       vars:
         package: "telegraf"
         service_name: "telegraf.service"

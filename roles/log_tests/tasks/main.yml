@@ -62,7 +62,7 @@
     # ................................................................................................
     - name: Query recent Loki logs for Alloy
       uri:
-        url: 'http://localhost:3100/loki/api/v1/query_range?query={job="loki.source.journal.read"}&limit=10&start={{ (ansible_date_time.epoch | int - 300) }}000000000&end={{ ansible_date_time.epoch }}000000000'
+        url: 'http://localhost:3100/loki/api/v1/query_range?query={job="loki.source.journal.read"}&limit=10&start={{ (ansible_facts.date_time.epoch | int - 300) }}000000000&end={{ ansible_facts.date_time.epoch }}000000000'
         method: GET
         body_format: json
         return_content: yes
@@ -127,7 +127,7 @@
     # ......................................................................
     # - name: Get current timestamp
     #   set_fact:
-    #     current_timestamp: "{{ '%Y-%m-%dT%H:%M:%SZ' | strftime(ansible_date_time.epoch | int - 3600) }}"
+    #     current_timestamp: "{{ '%Y-%m-%dT%H:%M:%SZ' | strftime(ansible_facts.date_time.epoch | int - 3600) }}"
 
     # - name: Write test log entry to Loki
     #   command: >
@@ -145,7 +145,7 @@
 
     # - name: Get timestamp for 5 minutes ago
     #   set_fact:
-    #     five_minutes_ago: "{{ '%Y-%m-%dT%H:%M:%SZ' | strftime(ansible_date_time.epoch | int - 300) }}"
+    #     five_minutes_ago: "{{ '%Y-%m-%dT%H:%M:%SZ' | strftime(ansible_facts.date_time.epoch | int - 300) }}"
 
     # - name: Query test log entry
     #   command: >
@@ -165,7 +165,7 @@
     - name: Create local data directory for test results
       become: false
       ansible.builtin.file:
-        path: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_distribution | lower }}"
+        path: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_facts.distribution | lower }}"
         state: directory
         mode: "0755"
       delegate_to: localhost
@@ -176,7 +176,7 @@
       ansible.builtin.copy:
         content: |
           === Monitor Stack Integration Test Results ===
-          Timestamp: {{ ansible_date_time.iso8601 }}
+          Timestamp: {{ ansible_facts.date_time.iso8601 }}
 
           Service Versions:
           - Loki: {{ loki_version.stdout }}
@@ -207,7 +207,7 @@
           Last 50 log entries:
             {{ alloy_logs.stdout_lines | to_nice_yaml | indent(8) }}
 
-        dest: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_distribution | lower }}/log_collection_integration_results.yml"
+        dest: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_facts.distribution | lower }}/log_collection_integration_results.yml"
         mode: "0644"
       delegate_to:
         localhost

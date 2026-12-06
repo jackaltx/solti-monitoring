@@ -67,7 +67,7 @@
             influxdb3 write
             --database {{ influxdb3_database }}
             --token {{ influxdb3_verify_token }}
-            "verify_test,host={{ ansible_hostname }} value=1.0"
+            "verify_test,host={{ ansible_facts.hostname }} value=1.0"
           register: write_test
           changed_when: false
 
@@ -91,9 +91,9 @@
     - name: Gather verification results
       ansible.builtin.set_fact:
         verify_results:
-          timestamp: "{{ verify_timestamp | default(ansible_date_time.iso8601) }}"
-          hostname: "{{ ansible_hostname }}"
-          distribution: "{{ ansible_distribution }}"
+          timestamp: "{{ verify_timestamp | default(ansible_facts.date_time.iso8601) }}"
+          hostname: "{{ ansible_facts.hostname }}"
+          distribution: "{{ ansible_facts.distribution }}"
           service_status: "{{ influxdb3_service_status.status.ActiveState }}"
           service_enabled: "{{ influxdb3_service_status.status.UnitFileState }}"
           api_health: "{{ health_check.status }}"
@@ -123,7 +123,7 @@
 
     - name: Create verification output directory
       ansible.builtin.file:
-        path: "{{ report_root | default(playbook_dir + '/verify_output') }}/{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}"
+        path: "{{ report_root | default(playbook_dir + '/verify_output') }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}"
         state: directory
         mode: "0755"
       delegate_to: localhost
@@ -132,7 +132,7 @@
     - name: Save verification report
       ansible.builtin.copy:
         content: "{{ verify_results | to_nice_yaml }}"
-        dest: "{{ report_root | default(playbook_dir + '/verify_output') }}/{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}/influxdb3-verify-{{ ansible_hostname }}-{{ verify_timestamp | default(ansible_date_time.epoch) }}.yml"
+        dest: "{{ report_root | default(playbook_dir + '/verify_output') }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}/influxdb3-verify-{{ ansible_facts.hostname }}-{{ verify_timestamp | default(ansible_facts.date_time.epoch) }}.yml"
         mode: "0644"
       delegate_to: localhost
       become: false

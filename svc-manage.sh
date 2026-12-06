@@ -205,7 +205,7 @@ generate_task_playbook() {
 - name: Execute ${COMMAND} for ${SERVICE}
   hosts: ${TARGET}
   vars:
-    verify_timestamp: "{{ ansible_date_time.iso8601 }}"
+    verify_timestamp: "{{ ansible_facts.date_time.iso8601 }}"
     report_root: "${ANSIBLE_DIR}/verify_output"
     project_root: "${ANSIBLE_DIR}"
     all_verify_results: {}
@@ -215,6 +215,13 @@ generate_task_playbook() {
       ansible.builtin.include_role:
         name: "${SERVICE}"
         tasks_from: "${COMMAND}"
+    # Role verify files record failures in all_verify_failed instead of failing
+    # the play (molecule asserts on it later); do the same here.
+    - name: "Fail if ${COMMAND} recorded a failure"
+      ansible.builtin.assert:
+        that: all_verify_failed.values() | select | list | length == 0
+        fail_msg: "${SERVICE}/${COMMAND} recorded a failure: {{ all_verify_failed }}"
+        quiet: true
 EOF
 }
 

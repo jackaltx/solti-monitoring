@@ -1,0 +1,133 @@
+---
+# Verify the telegraf client on this host (client-side only; does not query InfluxDB)
+# Facts set by this task:
+# - metrics_verify_failed: true if the service is down or outputs logged errors recently
+# - metrics_test_results: formatted report
+#
+# Run: ./svc-manage.sh -i inventory/hosts/<host>.yml -K telegraf verify
+#
+- name: Set output location for test results (distro with major version)
+  ansible.builtin.set_fact:
+    distro_results_dir: "{{ report_root }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}"
+
+- name: Verify telegraf client
+  block:
+    - name: Check service statuses
+      ansible.builtin.service_facts:
+
+    - name: Verify Telegraf service status
+      ansible.builtin.assert:
+        that:
+          - "'telegraf.service' in ansible_facts.services"
+          - "ansible_facts.services['telegraf.service'].state == 'running'"
+          - "ansible_facts.services['telegraf.service'].status == 'enabled'"
+        fail_msg: "Telegraf service is not running properly"
+      register: telegraf_service_check
+      ignore_errors: true
+
+    - name: Get Telegraf version
+      ansible.builtin.command: telegraf --version
+      register: telegraf_version
+      changed_when: false
+
+    # Output health: telegraf logs "E! [outputs.<name>]" when a flush fails
+    - name: Collect recent Telegraf output errors (last 10 min)
+      ansible.builtin.shell: >-
+        journalctl -u telegraf --since '-10min' --no-pager 2>/dev/null
+        | grep -E 'E! \[(outputs|agent)' || true
+      register: telegraf_output_errors
+      changed_when: false
+
+    - name: Collect recent Telegraf input errors (last 10 min, informational)
+      ansible.builtin.shell: >-
+        journalctl -u telegraf --since '-10min' --no-pager 2>/dev/null
+        | grep -cE 'E! \[inputs' || true
+      register: telegraf_input_errors
+      changed_when: false
+
+    - name: Show Telegraf TCP connections
+      ansible.builtin.shell: "ss -tnp | grep telegraf || true"
+      register: telegraf_connections
+      changed_when: false
+
+    - name: Set metrics_test_results fact
+      ansible.builtin.set_fact:
+        metrics_test_results: |
+          === Telegraf Client Verification ===
+          Timestamp: {{ verify_timestamp }}
+          Host: {{ inventory_hostname }}
+
+          Service Versions:
+          - Telegraf: {{ telegraf_version.stdout_lines | first }}
+
+          Service: {{ 'running/enabled' if not (telegraf_service_check.failed | default(false)) else 'NOT OK' }}
+          Configured outputs: {{ telegraf_outputs | join(', ') }}
+
+          Output errors (10 min): {{ telegraf_output_errors.stdout_lines | length }}
+          {{ telegraf_output_errors.stdout_lines[-5:] | to_nice_yaml | indent(2) if telegraf_output_errors.stdout_lines else '' }}
+          Input errors (10 min, informational): {{ telegraf_input_errors.stdout | trim }}
+
+          TCP connections:
+          {{ telegraf_connections.stdout_lines | default([]) | to_nice_yaml | indent(2) }}
+
+    - name: Add metrics results to dictionary
+      ansible.builtin.set_fact:
+        all_verify_results: "{{ all_verify_results | combine({'telegraf-verify-level0': metrics_test_results}) }}"
+
+    - name: Set metrics_verify_failed fact
+      ansible.builtin.set_fact:
+        metrics_verify_failed: >-
+          {{
+            (telegraf_service_check.failed | default(false)) or
+            (telegraf_output_errors.stdout_lines | length > 0)
+          }}
+
+    - name: Record result
+      ansible.builtin.set_fact:
+        all_verify_failed: "{{ all_verify_failed | combine({'metrics': metrics_verify_failed}) }}"
+
+    - name: Save Local block
+      when: verify_test_print | default(true)
+      block:
+        - name: Create local data directory for test results
+          become: false
+          delegate_to: localhost
+          ansible.builtin.file:
+            path: "{{ distro_results_dir }}"
+            state: directory
+            mode: "0755"
+
+        - name: Save metrics_test_results to file
+          become: false
+          delegate_to: localhost
+          ansible.builtin.copy:
+            content: "{{ metrics_test_results }}"
+            dest: "{{ distro_results_dir }}/telegraf-{{ inventory_hostname }}-{{ ansible_facts.date_time.epoch }}.yml"
+            mode: "0644"
+
+  rescue:
+    - name: Record verification failure
+      ansible.builtin.set_fact:
+        metrics_verify_failed: true
+        all_verify_failed: "{{ all_verify_failed | default({}) | combine({'metrics': true}) }}"
+
+    - name: Ensure local directory for the failure record
+      become: false
+      delegate_to: localhost
+      ansible.builtin.file:
+        path: "{{ distro_results_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Log verification failure details
+      become: false
+      delegate_to: localhost
+      ansible.builtin.copy:
+        content: |
+          verify_result: failed
+          failed_task: {{ ansible_failed_task.name | default('unknown') | to_json }}
+          error: {{ ansible_failed_result.msg | default('unknown') | to_json }}
+          timestamp: {{ verify_timestamp }}
+          distribution: {{ ansible_facts.distribution | lower }}
+        dest: "{{ distro_results_dir }}/verify-telegraf-failure-{{ ansible_facts.date_time.epoch }}.yml"
+        mode: "0644"

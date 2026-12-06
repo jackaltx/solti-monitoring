@@ -2,7 +2,7 @@ local.file_match "gitea" {
   path_targets = [{
     __address__ = "localhost",
     __path__    = "/var/log/gitea/gitea.log",
-    hostname    = "{{ ansible_fqdn }}",
+    hostname    = "{{ ansible_facts.fqdn }}",
     job         = "gitea",
     component   = "gitea_server",
   }]

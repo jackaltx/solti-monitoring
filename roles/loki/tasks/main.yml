@@ -18,7 +18,7 @@
     # only install if not running or loki_force_reload
     - name: Loki package install
       ansible.builtin.include_tasks:
-        file: "../../shared/grafana/tasks/{{ ansible_distribution }}-install.yml"
+        file: "../../shared/grafana/tasks/{{ ansible_facts.distribution }}-install.yml"
       vars:
         package: ["loki", "logcli"]
       when: service_running is false or loki_force_reload
@@ -113,7 +113,7 @@
     # .................................................................
     - name: Package remove
       ansible.builtin.include_tasks:
-        file: "../../shared/any/tasks/{{ ansible_distribution }}-rm.yml"
+        file: "../../shared/any/tasks/{{ ansible_facts.distribution }}-rm.yml"
       vars:
         package: loki
         service_name: loki.service

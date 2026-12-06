@@ -214,7 +214,7 @@
       become: false
       ansible.builtin.copy:
         content: "{{ metrics_v3_test_results }}"
-        dest: "{{ distro_results_dir }}/metrics-v3-collection-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/metrics-v3-collection-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"
       delegate_to: localhost
 
@@ -254,7 +254,7 @@
           capability: metrics_v3
           distribution: {{ distro_results_dir }}
           timestamp: {{ verify_timestamp }}
-        dest: "{{ distro_results_dir }}/verify-metrics-v3-status-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-metrics-v3-status-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"
 
   rescue:
@@ -270,5 +270,5 @@
           error: Unexpected failure during InfluxDB v3 verification process
           timestamp: {{ verify_timestamp }}
           distribution: {{ distro_results_dir }}
-        dest: "{{ distro_results_dir }}/verify-metrics-v3-failure-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-metrics-v3-failure-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"

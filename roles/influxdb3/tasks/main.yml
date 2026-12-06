@@ -190,7 +190,7 @@
 
     - name: Package remove
       ansible.builtin.include_tasks:
-        file: "../../shared/any/tasks/{{ ansible_distribution }}-rm.yml"
+        file: "../../shared/any/tasks/{{ ansible_facts.distribution }}-rm.yml"
       vars:
         package: influxdb3-core
         service_name: influxdb3-core.service

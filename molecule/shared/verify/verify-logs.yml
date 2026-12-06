@@ -236,7 +236,7 @@
           delegate_to: localhost
           ansible.builtin.copy:
             content: "{{ logs_test_results }}"
-            dest: "{{ distro_results_dir }}/log-collection-{{ ansible_date_time.epoch }}-1.yml"
+            dest: "{{ distro_results_dir }}/log-collection-{{ ansible_facts.date_time.epoch }}-1.yml"
             mode: "0644"
 
     # ......................................................................................................
@@ -277,7 +277,7 @@
           capability: logs
           distribution: {{ ansible_facts['distribution'] | lower }}
           timestamp: {{ verify_timestamp }}
-        dest: "{{ distro_results_dir }}/verify-logs-status-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-logs-status-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"
 
   # ......................................................................................................
@@ -296,5 +296,5 @@
           error: Unexpected failure during verification process
           timestamp: {{ verify_timestamp }}
           distribution: {{ ansible_facts['distribution'] | lower }}
-        dest: "{{ distro_results_dir }}/verify-logs-failure-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-logs-failure-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"

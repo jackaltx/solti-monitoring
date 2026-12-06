@@ -258,7 +258,7 @@
       become: false
       ansible.builtin.copy:
         content: "{{ metrics_test_results }}"
-        dest: "{{ distro_results_dir }}/metrics-collection-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/metrics-collection-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"
       delegate_to: localhost
 
@@ -300,7 +300,7 @@
           capability: metrics
           distribution: {{ distro_results_dir }}
           timestamp: {{ verify_timestamp }}
-        dest: "{{ distro_results_dir }}/verify-metrics-status-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-metrics-status-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"
 
   rescue:
@@ -316,5 +316,5 @@
           error: Unexpected failure during verification process
           timestamp: {{ verify_timestamp }}
           distribution: {{distro_results_dir }}
-        dest: "{{ distro_results_dir }}/verify-metrics-failure-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-metrics-failure-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"

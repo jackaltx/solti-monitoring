@@ -211,7 +211,7 @@
       copy:
         content: |
           === GitHub CI Test Results ===
-          Timestamp: {{ ansible_date_time.iso8601 }}
+          Timestamp: {{ ansible_facts.date_time.iso8601 }}
 
           Service Status:
 
@@ -272,11 +272,11 @@
     - name: Create common status data structure
       set_fact:
         status_data:
-          timestamp: "{{ ansible_date_time.iso8601 }}"
+          timestamp: "{{ ansible_facts.date_time.iso8601 }}"
           environment:
-            os: "{{ ansible_distribution }} {{ ansible_distribution_version }}"
-            kernel: "{{ ansible_kernel }}"
-            python: "{{ ansible_python_version }}"
+            os: "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}"
+            kernel: "{{ ansible_facts.kernel }}"
+            python: "{{ ansible_facts.python_version }}"
           git:
             branch: "{{ lookup('pipe', 'git rev-parse --abbrev-ref HEAD') }}"
             commit: "{{ lookup('pipe', 'git rev-parse HEAD') }}"
@@ -513,10 +513,10 @@
     #       copy:
     #         content: |
     #           === Wiki Update Failure ===
-    #           Time: {{ ansible_date_time.iso8601 }}
+    #           Time: {{ ansible_facts.date_time.iso8601 }}
     #           Error: {{ wiki_update.stderr if wiki_update.stderr is defined else 'Unknown error' }}
     #           Output: {{ wiki_update.stdout if wiki_update.stdout is defined else 'No output' }}
-    #         dest: "{{ report_root }}/{{ ansible_distribution | lower }}/wiki_update_failure.log"
+    #         dest: "{{ report_root }}/{{ ansible_facts.distribution | lower }}/wiki_update_failure.log"
     #         mode: "0644"
     #       delegate_to: localhost
 

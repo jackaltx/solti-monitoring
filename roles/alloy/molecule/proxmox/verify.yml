@@ -24,7 +24,7 @@
         - "apt policy"
         - "apt-cache policy"
         - "apt-config dump"
-      when: ansible_pkg_mgr == "apt"
+      when: ansible_facts.pkg_mgr == "apt"
       changed_when: false
 
     - name: Get systemd version
@@ -72,7 +72,7 @@
     - name: Create local data directory for test results
       become: false
       ansible.builtin.file:
-        path: "{{ report_root }}/{{ ansible_distribution | lower }}"
+        path: "{{ report_root }}/{{ ansible_facts.distribution | lower }}"
         state: directory
         mode: "0755"
       delegate_to: localhost
@@ -85,15 +85,15 @@
           ansible.builtin.copy:
             content: |
               === Alloy Molecule Test Results ===
-              Timestamp: {{ ansible_date_time.iso8601 }}
+              Timestamp: {{ ansible_facts.date_time.iso8601 }}
 
               System Information:
               ------------------
-              OS Family: {{ ansible_os_family }}
-              Distribution: {{ ansible_distribution }} {{ ansible_distribution_version }} ({{ ansible_distribution_release }})
-              Kernel: {{ ansible_kernel }}
-              Architecture: {{ ansible_architecture }}
-              Python Version: {{ ansible_python_version }}
+              OS Family: {{ ansible_facts.os_family }}
+              Distribution: {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }} ({{ ansible_facts.distribution_release }})
+              Kernel: {{ ansible_facts.kernel }}
+              Architecture: {{ ansible_facts.architecture }}
+              Python Version: {{ ansible_facts.python_version }}
 
 
               Git Information:
@@ -104,34 +104,34 @@
 
               Package Management:
               ------------------
-              Package Manager: {{ ansible_pkg_mgr }}
+              Package Manager: {{ ansible_facts.pkg_mgr }}
               Package Format: {{ ansible_pkg_mgr_name | default('unknown') }}
-              {% if ansible_pkg_mgr == "apt" %}
+              {% if ansible_facts.pkg_mgr == "apt" %}
               APT Sources:
               {{ pkg_mgr_info.results[0].stdout | indent(2) }}
               {% endif %}
 
               Service Management:
               ------------------
-              Service Manager: {{ ansible_service_mgr }}
+              Service Manager: {{ ansible_facts.service_mgr }}
               Systemd Version: {{ systemd_version.stdout_lines[0] }}
 
               Resource Information:
               -------------------
-              Total Memory: {{ ansible_memtotal_mb }}MB
-              CPU Cores: {{ ansible_processor_cores }}
-              CPU Count: {{ ansible_processor_count }}
+              Total Memory: {{ ansible_facts.memtotal_mb }}MB
+              CPU Cores: {{ ansible_facts.processor_cores }}
+              CPU Count: {{ ansible_facts.processor_count }}
 
               Network Information:
               ------------------
-              Hostname: {{ ansible_hostname }}
-              Domain: {{ ansible_domain }}
-              Default IPv4: {{ ansible_default_ipv4.address | default('N/A') }}
+              Hostname: {{ ansible_facts.hostname }}
+              Domain: {{ ansible_facts.domain }}
+              Default IPv4: {{ ansible_facts.default_ipv4.address | default('N/A') }}
 
               Storage Information:
               ------------------
-              Boot Device: {{ ansible_devices[ansible_boot_device | default('sda')].model | default('unknown') }}
-              Root Partition: {{ ansible_mounts | selectattr('mount', 'equalto', '/') | list | first }}
+              Boot Device: {{ ansible_facts.devices[ansible_facts.boot_device | default('sda')].model | default('unknown') }}
+              Root Partition: {{ ansible_facts.mounts | selectattr('mount', 'equalto', '/') | list | first }}
 
               Alloy Information:
               ----------------
@@ -148,16 +148,16 @@
 
               Environment Variables:
               --------------------
-              Path: {{ ansible_env.PATH }}
-              Shell: {{ ansible_env.SHELL }}
-              User: {{ ansible_env.USER }}
+              Path: {{ ansible_facts.env.PATH }}
+              Shell: {{ ansible_facts.env.SHELL }}
+              User: {{ ansible_facts.env.USER }}
 
               Security Information:
               -------------------
-              SELinux: {{ ansible_selinux.status | default('disabled') }}
-              AppArmor: {{ ansible_apparmor.status | default('disabled') }}
+              SELinux: {{ ansible_facts.selinux.status | default('disabled') }}
+              AppArmor: {{ ansible_facts.apparmor.status | default('disabled') }}
 
-            dest: "{{ report_root }}/{{ ansible_distribution | lower }}/alloy_verify_results.txt"
+            dest: "{{ report_root }}/{{ ansible_facts.distribution | lower }}/alloy_verify_results.txt"
             mode: "0644"
           delegate_to: localhost
 
@@ -166,10 +166,10 @@
           ansible.builtin.copy:
             content: |
               # Quick Summary
-              - OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
-              - Kernel: {{ ansible_kernel }}
-              - Package Manager: {{ ansible_pkg_mgr }}
-              - Service Manager: {{ ansible_service_mgr }}
+              - OS: {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}
+              - Kernel: {{ ansible_facts.kernel }}
+              - Package Manager: {{ ansible_facts.pkg_mgr }}
+              - Service Manager: {{ ansible_facts.service_mgr }}
               - Alloy Status: {{ 'Running' if ansible_facts.services['alloy.service'].state == 'running' else 'Not Running' }}
               - Configuration: {{ alloy_config }}
 
@@ -179,8 +179,8 @@
               Commit: {{ git_info }}
               Status: {{ 'Clean' if not git_status else 'Modified' }}
 
-              Last Update: {{ ansible_date_time.iso8601 }}
-            dest: "{{ report_root }}/{{ ansible_distribution | lower }}/alloy_verify_summary.md"
+              Last Update: {{ ansible_facts.date_time.iso8601 }}
+            dest: "{{ report_root }}/{{ ansible_facts.distribution | lower }}/alloy_verify_summary.md"
             mode: "0644"
           delegate_to: localhost
 
@@ -189,17 +189,17 @@
           ansible.builtin.copy:
             content: |
               === Alloy Verification Errors ===
-              Timestamp: {{ ansible_date_time.iso8601 }}
+              Timestamp: {{ ansible_facts.date_time.iso8601 }}
 
               System Information:
-              OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
-              Kernel: {{ ansible_kernel }}
+              OS: {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}
+              Kernel: {{ ansible_facts.kernel }}
 
               Errors:
               Service Status: {{ ansible_facts.services['alloy.service'] | default('Service not found') }}
               Config Check: {{ config_stat.msg if config_stat.failed is defined else 'N/A' }}
               Version Check: {{ alloy_version.stderr if alloy_version.stderr is defined else 'N/A' }}
-            dest: "{{ report_root }}/{{ ansible_distribution | lower }}/alloy_verify_errors.yml"
+            dest: "{{ report_root }}/{{ ansible_facts.distribution | lower }}/alloy_verify_errors.yml"
             mode: "0644"
           delegate_to: localhost
 
