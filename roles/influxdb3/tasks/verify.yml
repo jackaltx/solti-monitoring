@@ -69,6 +69,7 @@
             --token {{ influxdb3_verify_token }}
             "verify_test,host={{ ansible_facts.hostname }} value=1.0"
           register: write_test
+          no_log: "{{ influxdb3_no_log }}"
           changed_when: false
 
         - name: Query test data
@@ -78,6 +79,7 @@
             --token {{ influxdb3_verify_token }}
             "SELECT * FROM verify_test WHERE time > now() - INTERVAL '1 minute'"
           register: query_test
+          no_log: "{{ influxdb3_no_log }}"
           changed_when: false
 
         - name: Verify query returned data

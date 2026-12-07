@@ -9,3 +9,4 @@ proxmoxer>=2.0.0
 requests>=2.31.0
 dnspython>=2.4.0
 jmespath>=1.0.0
+hvac>=2.0.0
