@@ -11,35 +11,48 @@
         state: present
         update_cache: yes
 
-    - name: Ensure apt keyrings directory exists
-      ansible.builtin.file:
-        path: /etc/apt/keyrings
-        mode: "0755"
-        state: directory
+    # influxdata-archive-keyring (deb) manages /etc/apt/sources.list.d/influxdata.list
+    # and its own key. Adding our own line for the same repo with a different
+    # Signed-By breaks apt on newer releases ("Conflicting values set for option
+    # Signed-By"), so only add ours when that package isn't installed.
+    - name: Check for influxdata-archive-keyring package
+      ansible.builtin.command: dpkg-query -W -f=${Status} influxdata-archive-keyring
+      register: influx_keyring_pkg
+      changed_when: false
+      failed_when: false
 
-    - name: Download InfluxData GPG key
-      ansible.builtin.get_url:
-        url: https://repos.influxdata.com/influxdata-archive.key
-        dest: /tmp/influxdata-archive.key
-        mode: "0644"
+    - name: Add InfluxData key and repository (no keyring package)
+      when: "'install ok installed' not in influx_keyring_pkg.stdout"
+      block:
+        - name: Ensure apt keyrings directory exists
+          ansible.builtin.file:
+            path: /etc/apt/keyrings
+            mode: "0755"
+            state: directory
 
-    - name: Convert and install GPG key
-      ansible.builtin.shell:
-        cmd: "gpg --dearmor --yes -o /etc/apt/keyrings/influxdata-archive.gpg /tmp/influxdata-archive.key"
-      args:
-        creates: /etc/apt/keyrings/influxdata-archive.gpg
+        - name: Download InfluxData GPG key
+          ansible.builtin.get_url:
+            url: https://repos.influxdata.com/influxdata-archive.key
+            dest: /tmp/influxdata-archive.key
+            mode: "0644"
 
-    - name: Set correct permissions on GPG key
-      ansible.builtin.file:
-        path: /etc/apt/keyrings/influxdata-archive.gpg
-        mode: "0644"
+        - name: Convert and install GPG key
+          ansible.builtin.shell:
+            cmd: "gpg --dearmor --yes -o /etc/apt/keyrings/influxdata-archive.gpg /tmp/influxdata-archive.key"
+          args:
+            creates: /etc/apt/keyrings/influxdata-archive.gpg
 
-    - name: Add InfluxData repository
-      ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/etc/apt/keyrings/influxdata-archive.gpg] https://repos.influxdata.com/debian stable main"
-        state: present
-        filename: influxdata
-        update_cache: no
+        - name: Set correct permissions on GPG key
+          ansible.builtin.file:
+            path: /etc/apt/keyrings/influxdata-archive.gpg
+            mode: "0644"
+
+        - name: Add InfluxData repository
+          ansible.builtin.apt_repository:
+            repo: "deb [signed-by=/etc/apt/keyrings/influxdata-archive.gpg] https://repos.influxdata.com/debian stable main"
+            state: present
+            filename: influxdata
+            update_cache: no
 
     - name: Update apt cache
       ansible.builtin.apt:
