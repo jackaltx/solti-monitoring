@@ -61,7 +61,7 @@
           - Telegraf: {{ telegraf_version.stdout_lines | first }}
 
           Service: {{ 'running/enabled' if not (telegraf_service_check.failed | default(false)) else 'NOT OK' }}
-          Configured outputs: {{ telegraf_outputs | join(', ') }}
+          Configured outputs: {{ telegraf_outputs_effective | join(', ') }}
 
           Output errors (10 min): {{ telegraf_output_errors.stdout_lines | length }}
           {{ telegraf_output_errors.stdout_lines[-5:] | to_nice_yaml | indent(2) if telegraf_output_errors.stdout_lines else '' }}

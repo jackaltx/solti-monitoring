@@ -3,7 +3,7 @@
 #
 # This is used all of the homelab. 
 
-{% for server_name, config in telgraf2influxdb_configs.items() %}{% if server_name in telegraf_outputs %}
+{% for server_name, config in telgraf2influxdb_configs.items() %}{% if server_name in telegraf_outputs_effective %}
 {{ server_name|upper|replace('-', '_') }}="{{ config.token }}"
 {% endif %}{% endfor %}
 

@@ -26,6 +26,19 @@ telegraf_scrape_alloy: false
 # a list of dashboards
 telegraf_outputs: [localhost]
 
+# Downsampled long-retention copy (on by default). For each listed output X,
+# the role also enables X_long when telgraf2influxdb_configs has it (entries
+# with downsample: true, e.g. bucket telegraf_long). Opt out per host:
+#   telegraf_downsample: false
+telegraf_downsample: true
+telegraf_downsample_period: "15m"
+
+# Effective outputs = listed + their _long partners (when downsampling).
+telegraf_outputs_effective: >-
+  {{ (telegraf_outputs + ((telegraf_outputs | map('regex_replace', '$', '_long')
+     | select('in', telgraf2influxdb_configs) | list) if (telegraf_downsample | bool) else []))
+     | unique }}
+
 # a list of places to ping
 telegraf_ping_loc:
   - 1.1.1.1

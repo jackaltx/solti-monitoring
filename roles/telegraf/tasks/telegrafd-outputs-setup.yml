@@ -1,4 +1,13 @@
 ---
+- name: Decide whether any enabled output is a downsampled (long) one
+  ansible.builtin.set_fact:
+    _telegraf_long_enabled: >-
+      {{ telegraf_outputs_effective
+         | select('in', telgraf2influxdb_configs)
+         | map('extract', telgraf2influxdb_configs)
+         | selectattr('downsample', 'defined') | selectattr('downsample')
+         | list | length > 0 }}
+
 - name: Create telegraf ouput files
   no_log: "{{ mylab_nolog | default(true) }}"
   ansible.builtin.template:
@@ -9,7 +18,7 @@
     mode: "0644"
   # loop: "{{ lookup('dict', telgraf2influxdb_configs, wantList=True) }}"
   loop: "{{ telgraf2influxdb_configs | dict2items }}"
-  when: item.key in telegraf_outputs
+  when: item.key in telegraf_outputs_effective
   become: true
   notify:
     - Restart telegraf
@@ -23,21 +32,43 @@
   register: telegraf_output_files
   become: true
 
-- name: Remove output files not in telegraf_outputs
+- name: Remove output files not in telegraf_outputs_effective
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: absent
   loop: "{{ telegraf_output_files.files }}"
   loop_control:
     label: "{{ item.path | basename }}"
-  when: (item.path | basename | regex_replace('^output-(.*)\\.conf$', '\\1')) not in telegraf_outputs
+  when: (item.path | basename | regex_replace('^output-(.*)\\.conf$', '\\1')) not in telegraf_outputs_effective
+  become: true
+  notify:
+    - Restart telegraf
+
+# Aggregators feed the downsample: true outputs. Present only when one is enabled.
+- name: Downsampling aggregators for long-retention outputs
+  ansible.builtin.template:
+    src: aggregators-long.conf.j2
+    dest: /etc/telegraf/telegraf.d/aggregators-long.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: _telegraf_long_enabled | bool
+  become: true
+  notify:
+    - Restart telegraf
+
+- name: Remove downsampling aggregators when no long output is enabled
+  ansible.builtin.file:
+    path: /etc/telegraf/telegraf.d/aggregators-long.conf
+    state: absent
+  when: not (_telegraf_long_enabled | bool)
   become: true
   notify:
     - Restart telegraf
 
 - name: Print telegraf output file configuration
   ansible.builtin.debug:
-    msg: "telegraf_outputs: {{ telegraf_outputs }}"
+    msg: "telegraf_outputs_effective: {{ telegraf_outputs_effective }}"
     verbosity: 2
 
 - name: Print telegraf output file configuration2
