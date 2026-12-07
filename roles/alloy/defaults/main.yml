@@ -20,6 +20,7 @@ alloy_loki_endpoints:
 
 alloy_monitor_apache: false
 alloy_monitor_ispconfig: false
+alloy_monitor_ispconfig_auth: false  # /var/log/ispconfig/auth.log logins (success/failed, all is_alert=true)
 alloy_monitor_fail2ban: false          # File-based fail2ban monitoring
 alloy_monitor_fail2ban_journal: false  # Journald-based fail2ban monitoring
 alloy_monitor_mail: false
