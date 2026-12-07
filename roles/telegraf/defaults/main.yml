@@ -23,6 +23,9 @@ telegraf_clean_inputs: false
 # used to scrape metrics on localhost alloy service
 telegraf_scrape_alloy: false
 
+# "latest" upgrades telegraf in place (e.g. -e telegraf_package_state=latest)
+telegraf_package_state: "present"
+
 # a list of dashboards
 telegraf_outputs: [localhost]
 
