@@ -8,7 +8,7 @@
   become: true
 
 - name: Initialize database block
-  when: not token_file.stat.exists or influxdb3_force_configure
+  when: not token_file.stat.exists or (influxdb3_force_configure | bool)
   block:
     - name: Generate admin token
       ansible.builtin.command: influxdb3 create token --admin
@@ -95,13 +95,13 @@
           Port: {{ influxdb3_port }}
 
 - name: Read existing admin token
-  when: token_file.stat.exists and not influxdb3_force_configure
+  when: token_file.stat.exists and not (influxdb3_force_configure | bool)
   ansible.builtin.slurp:
     path: /root/.influxdb3-credentials
   become: true
   register: existing_token
 
 - name: Set token fact from existing file
-  when: token_file.stat.exists and not influxdb3_force_configure
+  when: token_file.stat.exists and not (influxdb3_force_configure | bool)
   ansible.builtin.set_fact:
     influxdb3_generated_token: "{{ existing_token.content | b64decode | trim }}"

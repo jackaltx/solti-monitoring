@@ -30,7 +30,7 @@
 
     # Install only if not running or forced
     - name: Install package and configure block
-      when: not influxdb3_running or influxdb3_force_reload
+      when: not influxdb3_running or (influxdb3_force_reload | bool)
       block:
         - name: Package install
           ansible.builtin.include_tasks:
