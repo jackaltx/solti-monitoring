@@ -49,4 +49,5 @@
       ansible.builtin.apt:
         update_cache: true
         name: "{{ package }}"
+        state: "{{ package_state | default('present') }}"
       register: pkg_install_result

@@ -37,6 +37,7 @@
             file: "../../shared/influxdb/tasks/{{ ansible_facts['distribution'] }}-install.yml"
           vars:
             package: influxdb3-core
+            package_state: "{{ influxdb3_package_state }}"
 
         - name: Debug package install results
           ansible.builtin.debug:

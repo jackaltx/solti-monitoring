@@ -14,6 +14,7 @@
       ansible.builtin.command: influxdb3 create token --admin
       register: admin_token_output
       become: true
+      no_log: "{{ influxdb3_no_log }}"
       changed_when: true
 
     - name: Extract admin token
@@ -29,14 +30,24 @@
         mode: "0600"
       become: true
 
+    # Entries are a name ("telegraf") or a dict ({name: telegraf, retention: 90d}).
+    # Retention is immutable in Core: it can only be set here, at creation.
+    # A string entry uses influxdb3_retention_period (empty = keep forever).
     - name: Create databases
       ansible.builtin.command: >
         influxdb3 create database
         --token {{ influxdb3_generated_token }}
-        {{ item }}
+        {% if _db_retention | length > 0 %}--retention-period {{ _db_retention }}{% endif %}
+        {{ _db_name }}
+      vars:
+        _db_name: "{{ item.name if item is mapping else item }}"
+        _db_retention: "{{ (item.retention | default(influxdb3_retention_period)) if item is mapping else influxdb3_retention_period }}"
       loop: "{{ influxdb3_databases }}"
+      loop_control:
+        label: "{{ _db_name }} retention={{ _db_retention | default('', true) or 'none' }}"
       register: db_create
       become: true
+      no_log: "{{ influxdb3_no_log }}"
       changed_when: "'created' in db_create.stdout or db_create.rc == 0"
       failed_when: db_create.rc != 0 and 'already exists' not in db_create.stderr
 
@@ -76,7 +87,7 @@
       ansible.builtin.debug:
         msg: |
           InfluxDB v3 initialized successfully
-          Databases: {{ influxdb3_databases | join(', ') }}
+          Databases: {% for d in influxdb3_databases %}{{ d.name ~ ' (' ~ (d.retention | default('none')) ~ ')' if d is mapping else d }}{{ ', ' if not loop.last }}{% endfor %}
           Admin token saved to: /root/.influxdb3-credentials
           {% if not influxdb3_test %}
           Local credentials saved to: {{ project_root | default(playbook_dir) }}/data/influxdb3-tokens-{{ inventory_hostname }}-{{ ansible_facts.date_time.epoch }}.yml
