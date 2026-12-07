@@ -29,9 +29,10 @@ loki.process "ispconfig_auth" {
     expression = "(?P<event_type>Successful login|Failed login attempt) for user '(?P<username>[^']+)'\\s+from (?P<source_ip>[0-9.]+) at (?P<timestamp>[0-9-]+ [0-9:]+)"
   }
 
-  // Label successful vs failed
+  // Label successful vs failed. Match on the line text: event_type is only
+  // extracted data, not a label, so a {event_type=...} selector never matched.
   stage.match {
-    selector = "{event_type=\"Successful login\"}"
+    selector = "{service_type=\"ispconfig_auth\"} |= \"Successful login\""
     stage.static_labels {
       values = {
         auth_result = "success",
@@ -41,7 +42,7 @@ loki.process "ispconfig_auth" {
   }
 
   stage.match {
-    selector = "{event_type=\"Failed login attempt\"}"
+    selector = "{service_type=\"ispconfig_auth\"} |= \"Failed login attempt\""
     stage.static_labels {
       values = {
         auth_result = "failed",
