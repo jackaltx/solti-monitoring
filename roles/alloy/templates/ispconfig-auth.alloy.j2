@@ -24,9 +24,10 @@ loki.process "ispconfig_auth" {
   }
 
   // Parse ISPConfig auth log format
-  // Example: Successful login for user 'admin'  from 71.11.224.94 at 2026-02-25 21:48:27 with session ID dj8juvc91tn08cfv2lomgo7fbc
+  // Examples: Successful login for user 'admin'  from 71.11.224.94 at 2026-02-25 21:48:27 with session ID dj8juvc91tn08cfv2lomgo7fbc
+  //           Failed login for user 'x' from 71.11.224.94 at 2026-12-07 22:05:05   (older text: "Failed login attempt")
   stage.regex {
-    expression = "(?P<event_type>Successful login|Failed login attempt) for user '(?P<username>[^']+)'\\s+from (?P<source_ip>[0-9.]+) at (?P<timestamp>[0-9-]+ [0-9:]+)"
+    expression = "(?P<event_type>Successful login|Failed login(?: attempt)?) for user '(?P<username>[^']+)'\\s+from (?P<source_ip>[0-9.]+) at (?P<timestamp>[0-9-]+ [0-9:]+)"
   }
 
   // Label successful vs failed. Match on the line text: event_type is only
@@ -42,7 +43,7 @@ loki.process "ispconfig_auth" {
   }
 
   stage.match {
-    selector = "{service_type=\"ispconfig_auth\"} |= \"Failed login attempt\""
+    selector = "{service_type=\"ispconfig_auth\"} |= \"Failed login\""
     stage.static_labels {
       values = {
         auth_result = "failed",
