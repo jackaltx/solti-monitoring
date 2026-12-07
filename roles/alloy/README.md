@@ -113,6 +113,7 @@ alloy_loki_endpoints:
 alloy_monitor_apache: false           # Apache logs
 alloy_monitor_ispconfig: false        # ISPConfig logs
 alloy_monitor_ispconfig_auth: false   # ISPConfig panel logins (/var/log/ispconfig/auth.log)
+alloy_log_acls: []                    # read ACL for alloy on log trees groups can't reach, e.g. [/var/log/ispconfig/httpd]
 alloy_monitor_fail2ban: false         # Fail2ban file-based logs (deprecated)
 alloy_monitor_fail2ban_journal: false # Fail2ban journald logs (recommended)
 alloy_monitor_mail: false             # Mail server logs

@@ -1,0 +1,44 @@
+---
+# Give the alloy user read access to log trees it can't reach by group
+# (e.g. ISPConfig per-site logs: root:clientN 0750 dirs, root-owned files).
+#
+#   alloy_log_acls: ["/var/log/ispconfig/httpd"]
+#
+# Access ACL u:alloy:rX on everything that exists now, plus a default ACL on every
+# directory so new files and new site directories inherit it. rX = read, and
+# execute on directories only. Later chmods only change the ACL mask; 0750 dirs
+# and 0640 files keep r-x / r-- for alloy.
+
+- name: Ensure acl tools are installed
+  ansible.builtin.package:
+    name: acl
+    state: present
+  become: true
+
+- name: Find paths missing the alloy ACL
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      find {{ item | quote }} -type d -print0 | while IFS= read -r -d '' d; do
+        a=$(getfacl -cp "$d" 2>/dev/null)
+        grep -q '^user:alloy:r-x' <<<"$a" && grep -q '^default:user:alloy:r-x' <<<"$a" || echo "$d"
+      done
+      find {{ item | quote }} -type f -print0 | while IFS= read -r -d '' f; do
+        getfacl -cp "$f" 2>/dev/null | grep -q '^user:alloy:r' || echo "$f"
+      done
+    executable: /bin/bash
+  loop: "{{ alloy_log_acls }}"
+  register: alloy_acl_missing
+  changed_when: false
+  become: true
+
+- name: Apply alloy read ACL (access + default)
+  ansible.builtin.command:
+    cmd: "setfacl -R -m u:alloy:rX,d:u:alloy:rX {{ item.item | quote }}"
+  loop: "{{ alloy_acl_missing.results }}"
+  loop_control:
+    label: "{{ item.item }} ({{ item.stdout_lines | length }} paths missing)"
+  when: item.stdout_lines | length > 0
+  become: true
+  notify:
+    - Restart alloy

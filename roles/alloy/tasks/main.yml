@@ -24,6 +24,11 @@
       notify:
         - Restart alloy
 
+    # Log trees a group can't open (e.g. ISPConfig per-site logs): read ACLs
+    - name: Grant alloy read ACLs on log trees
+      ansible.builtin.include_tasks: log-acls.yml
+      when: alloy_log_acls | default([]) | length > 0
+
     # ..............................................
     # Alloy takes one and only one configuration file
     #
