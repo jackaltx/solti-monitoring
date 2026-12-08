@@ -78,3 +78,33 @@
     mode: "0644"
   notify: Restart telegraf
   when: telegraf_scrape_alloy | default(false)
+
+# conntrack: only where netfilter conntrack is loaded (ufw/nftables/Proxmox
+# firewall hosts); elsewhere the input logs an error every interval.
+- name: Check for netfilter conntrack counters
+  ansible.builtin.stat:
+    path: /proc/sys/net/netfilter/nf_conntrack_count
+  register: telegraf_conntrack_proc
+
+- name: Collect conntrack stats
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/telegraf/telegraf.d/conntrack.conf
+    content: |
+      # Managed by Ansible (solti-monitoring telegraf role)
+      [[inputs.conntrack]]
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart telegraf
+  when:
+    - telegraf_conntrack | bool
+    - telegraf_conntrack_proc.stat.exists
+
+- name: Remove conntrack input where not wanted or not available
+  become: true
+  ansible.builtin.file:
+    path: /etc/telegraf/telegraf.d/conntrack.conf
+    state: absent
+  notify: Restart telegraf
+  when: not (telegraf_conntrack | bool) or not telegraf_conntrack_proc.stat.exists
