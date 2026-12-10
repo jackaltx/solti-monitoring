@@ -60,5 +60,7 @@ telgraf2influxdb_configs: {}
 # used for static testing.  TODO go better idea!
 telegraf_localhost_token: "ChangeThisToYourInfluxbdToken"
 
-# mariadb/mysql monitoring capability
+# mariadb/mysql monitoring capability (influxdb_mariadb: true)
+# Needs: GRANT PROCESS, BINLOG MONITOR ON *.* (+ SELECT ON performance_schema.*)
+telegraf_mysql_user: "telegraf_client"
 telegraf_mysql_auth: "{{ lookup('env', 'MYSQL_AUTH') }}"

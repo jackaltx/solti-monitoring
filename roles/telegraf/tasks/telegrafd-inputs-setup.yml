@@ -66,6 +66,7 @@
     owner: root
     group: root
     mode: "0644"
+  notify: Restart telegraf
   when: influxdb_mariadb
 
 - name: Deploy Alloy Prometheus scraper input

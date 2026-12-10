@@ -9,5 +9,5 @@
 
 {% if influxdb_mariadb == true %}
 # Credentials for MySQL monitoring
-MYSQL_ACCESS="telegraf-client:{{ telegraf_mysql_auth }}@tcp"
+MYSQL_ACCESS="{{ telegraf_mysql_user }}:{{ telegraf_mysql_auth | replace('\\', '\\\\') | replace('"', '\\"') }}@tcp"
 {% endif %}
