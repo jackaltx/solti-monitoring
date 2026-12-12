@@ -285,12 +285,16 @@ fi
 
 START=$(date +%s)
 
-# Optional Matrix notification (silent on failure; present script = consent)
-if [[ -x "${ANSIBLE_DIR}/bin/matrix-log.py" ]]; then
-    "${ANSIBLE_DIR}/bin/matrix-log.py" message \
-        "Starting ${COMMAND}: ${SERVICE} on ${TARGET}" \
-        --level info 2>/dev/null || true
-fi
+# Optional Matrix notification — opt-in, silent on failure.
+# Sends only when SOLTI_MATRIX_LOG points at an executable matrix-log.py
+# (kept outside the collection; config in ~/.secrets/matrix-logger.conf).
+# Unset SOLTI_MATRIX_LOG to silence notifications while testing.
+matrix_log() {
+    [[ -n "${SOLTI_MATRIX_LOG:-}" && -x "${SOLTI_MATRIX_LOG}" ]] || return 0
+    "${SOLTI_MATRIX_LOG}" "$@" 2>/dev/null || true
+}
+
+matrix_log message "Starting ${COMMAND}: ${SERVICE} on ${TARGET}" --level info
 
 echo "Running: ansible-playbook ${SUDO_FLAGS} -i ${INVENTORY} ${TEMP_PLAYBOOK} ${EXTRA_ARGS[*]}"
 set +e
@@ -301,13 +305,9 @@ set -e
 
 DURATION=$(( $(date +%s) - START ))
 
-if [[ -x "${ANSIBLE_DIR}/bin/matrix-log.py" ]]; then
-    STATUS=$([[ $EXIT_CODE -eq 0 ]] && echo "success" || echo "failure")
-    "${ANSIBLE_DIR}/bin/matrix-log.py" deployment \
-        "${SERVICE}" "${TARGET}" "${STATUS}" \
-        --duration "${DURATION}" \
-        --details "command=${COMMAND}" 2>/dev/null || true
-fi
+STATUS=$([[ $EXIT_CODE -eq 0 ]] && echo "success" || echo "failure")
+matrix_log deployment "${SERVICE}" "${TARGET}" "${STATUS}" \
+    --duration "${DURATION}" --details "command=${COMMAND}"
 
 if [[ $EXIT_CODE -eq 0 ]]; then
     echo ""
