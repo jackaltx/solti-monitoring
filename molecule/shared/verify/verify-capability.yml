@@ -1,21 +1,47 @@
 ---
-# Verify specific capability by running its verification tasks
+# Verify one capability: its roles' verify tasks, then its integration verify tasks.
 # Input variables required:
 # - capability: The capability being verified (e.g., 'logs', 'metrics')
 # - monitoring_capabilities: Dictionary of capability definitions
+#
+# Result (read by verify/main.yml): capability_failed[capability], capability_details[capability]
+# (set by the verify-*.yml task), capability_errors[capability] = {task, msg} on failure.
+# A failure here marks only this capability FAILED; the next one still runs.
+#
+# VERIFY_FAIL_CAPABILITY=<capability> injects a failure, to test the failure path.
 
-# First, loop over the role specific tests
-- name: Run role-specific capability verifications
-  include_tasks: verify-role-capability.yml
-  loop: "{{ monitoring_capabilities[capability].roles }}"
-  loop_control:
-    loop_var: capability_role
-    label: "Runnning verifications on role {{ capability_role }} for {{ capability }} capability"
+- name: Verify {{ capability }} capability
+  block:
+    - name: Injected failure (VERIFY_FAIL_CAPABILITY)
+      ansible.builtin.fail:
+        msg: "Injected failure for {{ capability }} (VERIFY_FAIL_CAPABILITY)"
+      when: lookup('env', 'VERIFY_FAIL_CAPABILITY', default='') == capability
 
-# Then run all verification tasks for this capability
-- name: Run verification tasks for {{ capability }}
-  include_tasks: "{{ verify_task }}"
-  loop: "{{ monitoring_capabilities[capability].verify_tasks }}"
-  loop_control:
-    loop_var: verify_task
-    label: "Running {{ verify_task }} for {{ capability}} capability"
+    # First, loop over the role specific tests
+    - name: Run role-specific capability verifications
+      ansible.builtin.include_tasks: verify-role-capability.yml
+      loop: "{{ monitoring_capabilities[capability].roles }}"
+      loop_control:
+        loop_var: capability_role
+        label: "Running verifications on role {{ capability_role }} for {{ capability }} capability"
+
+    # Then run all verification tasks for this capability
+    - name: Run verification tasks for {{ capability }}
+      ansible.builtin.include_tasks: "{{ verify_task }}"
+      loop: "{{ monitoring_capabilities[capability].verify_tasks }}"
+      loop_control:
+        loop_var: verify_task
+        label: "Running {{ verify_task }} for {{ capability }} capability"
+
+  rescue:
+    - name: Record {{ capability }} failure
+      ansible.builtin.set_fact:
+        capability_failed: "{{ capability_failed | default({}) | combine({capability: true}) }}"
+        capability_errors: >-
+          {{ capability_errors | default({}) | combine({capability: {
+               'task': ansible_failed_task.name | default('?'),
+               'msg': ansible_failed_result.msg | default('')}}) }}
+
+    - name: Show {{ capability }} failure
+      ansible.builtin.debug:
+        msg: "{{ capability }} FAILED at '{{ capability_errors[capability].task }}': {{ capability_errors[capability].msg }}"

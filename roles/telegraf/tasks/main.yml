@@ -15,9 +15,10 @@
   block:
     - name: Package install
       ansible.builtin.include_tasks:
-        file: "../../shared/influxdb/tasks/{{ ansible_os_family }}-install.yml"
+        file: "../../shared/influxdb/tasks/{{ ansible_facts.os_family }}-install.yml"
       vars:
         package: telegraf
+        package_state: "{{ telegraf_package_state }}"
 
     ##################
     # Configure
@@ -53,6 +54,14 @@
       ansible.builtin.include_tasks:
         file: telegrafd-default-setup.yml
 
+    # Packages differ: Debian enables telegraf on install, Fedora/RHEL don't.
+    - name: Ensure telegraf is enabled at boot and running
+      ansible.builtin.systemd_service:
+        name: telegraf
+        enabled: true
+        state: started
+      become: true
+
 ######################################################################################
 # Remove Telegraf Service
 #
@@ -62,7 +71,7 @@
   block:
     - name: Package remove
       ansible.builtin.include_tasks:
-        file: "../../shared/any/tasks/{{ ansible_os_family }}-rm.yml"
+        file: "../../shared/any/tasks/{{ ansible_facts.os_family }}-rm.yml"
       vars:
         package: "telegraf"
         service_name: "telegraf.service"

@@ -1,0 +1,86 @@
+---
+# Molecule scenario: proxmox-clone — a fresh VM per run (CLONE_DISTRO: debian12, debian13,
+# rocky9, rocky10), destroyed afterwards. Replaces molecule/proxmox (Proxmox API token, fixed VM).
+#
+# create   clone the latest CLONE_DISTRO template on the slot's Proxmox node (solti-platforms
+#          clone_latest_template, linked clone), qm start, wait for SSH
+# prepare  wait for cloud-init, install the capabilities' required_packages
+# converge molecule/proxmox/converge.yml: the roles of each capability (MOLECULE_CAPABILITIES)
+# verify   molecule/shared/verify/main.yml
+# destroy  qm stop + destroy --purge (only a VM named uut-monitoring-clone in 9100-9199)
+#
+# Usage:  ./run-proxmox-tests.sh                        (debian12, logs + metrics)
+#         ./run-proxmox-tests.sh -d rocky9 -c logs
+#
+# Where and how big: a "slot" (node, VMID, IP, memory, cores, disk) from CLONE_SLOTS_FILE,
+# chosen by CLONE_SLOT (default: clone_default_slot_monitoring, else clone_default_slot).
+# The real slots file is private — see clone-slots.example.yml.
+
+dependency:
+  name: galaxy
+  options:
+    requirements-file: requirements.yml
+    ignore-errors: true
+
+driver:
+  name: default
+
+platforms:
+  - name: uut-clone
+
+provisioner:
+  name: ansible
+  log: true
+  env:
+    ANSIBLE_SSH_ARGS: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ANSIBLE_DEPRECATION_WARNINGS: "False"
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/roles"
+  config_options:
+    defaults:
+      interpreter_python: auto_silent
+      host_key_checking: false
+      ansible_managed: "Ansible managed"
+  playbooks:
+    create: create.yml
+    prepare: prepare.yml
+    converge: "../proxmox/converge.yml"
+    verify: "../shared/verify/main.yml"
+    destroy: destroy.yml
+  inventory:
+    group_vars:
+      all:
+        # clone slot: where the clone runs and how big it is (create/destroy/inventory)
+        clone_slots_file: "{{ lookup('env', 'CLONE_SLOTS_FILE', default=project_root ~ '/molecule/proxmox-clone/clone-slots.example.yml') }}"
+        clone_slots_data: "{{ lookup('file', clone_slots_file) | from_yaml }}"
+        clone_slot_name: >-
+          {{ lookup('env', 'CLONE_SLOT', default='')
+             or clone_slots_data.clone_default_slot_monitoring | default(clone_slots_data.clone_default_slot) }}
+        clone_slot: "{{ clone_slots_data.clone_slots[clone_slot_name] }}"
+        proxmox_node: "{{ clone_slot.node }}"
+        clone_vmid: "{{ clone_slot.vmid }}"
+        clone_ip: "{{ clone_slot.ip }}"
+        clone_gateway: "{{ clone_slot.gateway }}"
+        clone_template_distribution: "{{ lookup('env', 'CLONE_DISTRO', default='debian12') }}"
+
+        project_root: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+        report_root: "{{ project_root }}/verify_output"
+
+    host_vars:
+      uut-clone:
+        ansible_host: "{{ clone_ip }}"
+        ansible_connection: ssh
+        ansible_user: "{{ lookup('env', 'USER') }}"
+        ansible_ssh_private_key_file: "~/.ssh/id_ed25519"
+
+scenario:
+  name: proxmox-clone
+  test_sequence:
+    - destroy
+    - create
+    - prepare
+    - converge
+    - verify
+    - destroy
+
+verifier:
+  name: ansible

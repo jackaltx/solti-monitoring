@@ -54,7 +54,7 @@
     chdir: "{{ versioning.repository_path }}"
   with_items:
     - git config user.name "Ansible Automation"
-    - git config user.email "ansible@{{ ansible_fqdn }}"
+    - git config user.email "ansible@{{ ansible_facts.fqdn }}"
   changed_when: false
 
 # Commit current configuration (pre-change)
@@ -62,7 +62,7 @@
   shell:
     cmd: |
       git add -A
-      git commit -m "{{ versioning.component_name }} configuration before Ansible update on {{ ansible_date_time.iso8601 }}" || true
+      git commit -m "{{ versioning.component_name }} configuration before Ansible update on {{ ansible_facts.date_time.iso8601 }}" || true
     chdir: "{{ versioning.repository_path }}"
   changed_when: false
   ignore_errors: true # In case there are no changes to commit

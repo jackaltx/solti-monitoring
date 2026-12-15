@@ -1,4 +1,5 @@
 ---
+# Note blank token is used for automated testing.
 telgraf2influxdb_configs:
   localhost:
     url: "http://127.0.0.1"

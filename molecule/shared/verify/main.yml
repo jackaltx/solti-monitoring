@@ -1,4 +1,11 @@
 ---
+# Verify: every selected capability (MOLECULE_CAPABILITIES) is verified and recorded, even after
+# one fails; the play fails at the end if any did.
+#
+# Results in the shared format (verify_results, kind: capability) feed the shared code synced
+# from jackaltx/molecule-shared (edit there): run-record/ writes run.json, obsidian/ writes the
+# notes. VERIFY_FAIL_CAPABILITY=<capability> injects a failure (see verify-capability.yml).
+
 - name: Verify
   hosts: "{{ lookup('env', 'MOLECULE_PLATFORM_NAME', default='all') }}"
   become: true
@@ -7,219 +14,144 @@
   vars:
     # verify_timestamp set in converge.yml via cacheable fact, fallback provided in tasks
     on_github: "{{ lookup('env', 'IN_GITHUB_CI', default=false) }}"
+    obsidian_collection: solti-monitoring  # Obsidian notes: folder monitoring/ in the vault
+    obsidian_default_kind: capability
 
   tasks:
-    #
-    # .....................................................................
-    #
     - name: Set verify timestamp if not already set from converge
-      set_fact:
+      ansible.builtin.set_fact:
         verify_timestamp: "{{ ansible_facts['date_time']['iso8601'] }}"
       when: verify_timestamp is not defined
 
     # ................................................................
     # note this has to be loaded in each phase playbook!
-    #
     - name: Load shared test configuration
       ansible.builtin.include_vars:
         file: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/molecule/shared/vars/test-config.yml"
-      delegate_to: localhost
-      run_once: true
 
-    - name: Ensure verify_output directory exists
+    - name: Load capability role definitions
+      ansible.builtin.include_vars:
+        file: "{{ project_root }}/molecule/vars/capabilities.yml"
+
+    - name: Ensure distribution-specific output directory exists
       ansible.builtin.file:
-        path: "{{ report_root }}"
+        path: "{{ report_root }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}"
         state: directory
         mode: "0755"
       delegate_to: localhost
       become: false
 
-    - name: Ensure distribution-specific directory exists
-      ansible.builtin.file:
-        path: "{{ report_root }}/{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}"
-        state: directory
-        mode: "0755"
-      delegate_to: localhost
-      become: false
-
-    - name: Ensure Obsidian directory structure exists
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: directory
-        mode: "0755"
-      delegate_to: localhost
-      become: false
-      loop:
-        - "{{ report_root }}/obsidian"
-        - "{{ report_root }}/obsidian/runs"
-
-    - name: Generate Obsidian run directory name
-      ansible.builtin.set_fact:
-        obsidian_run_timestamp: "{{ ansible_date_time.date }}-{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}-{{ ansible_date_time.time | replace(':', '') }}"
-        obsidian_run_dir: "{{ report_root }}/obsidian/runs/{{ ansible_date_time.date }}-{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}-{{ ansible_date_time.time | replace(':', '') }}"
-
-    - name: Create Obsidian run directory
-      ansible.builtin.file:
-        path: "{{ obsidian_run_dir }}"
-        state: directory
-        mode: "0755"
-      delegate_to: localhost
-      become: false
+    # Obsidian run directory (shared code); diagnostics notes land in it
+    - name: Setup Obsidian output directory
+      ansible.builtin.include_tasks: "{{ project_root }}/molecule/shared/obsidian/setup.yml"
+      when: lookup('env', 'OBSIDIAN_ENABLED', default='true') | bool
 
     # .....................................................................
     - name: Debug information
-      debug:
+      ansible.builtin.debug:
         msg:
           - "GithubCi: {{ on_github }}"
-          - "Playbook dir: {{ playbook_dir }}"
-          - "Roles path: {{ playbook_dir }}/../../roles"
           - "Project_root: {{ project_root }}"
-          - "Distribution: {{ ansible_facts['distribution'] }}"
-          - "Distribution major version: {{ ansible_facts['distribution_major_version'] }}"
-          - "Distribution release: {{ ansible_facts['distribution_release'] }}"
-          - "Distribution version: {{ ansible_facts['distribution_version'] }}"
-          - "Testing capability: {{ testing_capabilities }}"
+          - "Distribution: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+          - "Testing capabilities: {{ testing_capabilities }}"
 
-    # ................................................................
-    # note this has to be loaded in each phase playbook!
-    # This sets monitoring_capabilities variable. This is a hard-coded for now
-    - name: Load shared test configuration
-      include_vars:
-        file: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/molecule/shared/vars/test-config.yml"
-
-    - name: Load capability role definitions
-      include_vars:
-        file: "{{ project_root }}/molecule/vars/capabilities.yml"
-
-    # ................................................................
-    - name: Get listening ports for selected capabilities
-      set_fact:
+    - name: Get listening ports and service names for selected capabilities
+      ansible.builtin.set_fact:
         container_service_ports: >-
-          {{
-            testing_capabilities |
-            map('extract', monitoring_capabilities) |
-            map(attribute='service_ports') |
-            flatten |
-            list
-          }}
-
-    # ................................................................
-    - name: Get service names for selected capabilities
-      set_fact:
+          {{ testing_capabilities | map('extract', monitoring_capabilities)
+             | map(attribute='service_ports') | flatten | list }}
         monitored_services: >-
-          {{
-            testing_capabilities |
-            map('extract', monitoring_capabilities) |
-            map(attribute='service_names') |
-            flatten |
-            list
-          }}
+          {{ testing_capabilities | map('extract', monitoring_capabilities)
+             | map(attribute='service_names') | flatten | list }}
 
-    # ................................................................
-    - name: Debug service ports
-      debug:
-        msg:
-          - "Testing Capabilities: {{ testing_capabilities }}"
-          - "Roles to Include: {{ container_service_ports }}"
-        verbosity: 0
-
-    # ................................................................
-    - name: Initialize result for capability
-      set_fact:
-        all_verify_results: {}
-        all_verify_failed: {}
+    - name: Start with no results
+      ansible.builtin.set_fact:
+        all_verify_results: {}  # diagnostics report paths
+        all_verify_failed: {}   # per verify task (set by the verify-*.yml files)
+        capability_failed: {}
+        capability_details: {}
+        capability_errors: {}
         verify_error_task: ""
         verify_error_msg: ""
 
     # .......................................................................
-    - name: Run verification pipeline
-      block:
-        - name: Run pre-verify container diagnostics
-          ansible.builtin.include_tasks:
-            file: "{{ project_root }}/molecule/shared/diagnostics/main.yml"
-          vars:
-            report_suffix: "preverify"
+    - name: Run pre-verify container diagnostics
+      ansible.builtin.include_tasks:
+        file: "{{ project_root }}/molecule/shared/diagnostics/main.yml"
+      vars:
+        report_suffix: "preverify"
 
-        # .......................................................................
-        # Version 2
-        #
-        # This is a nested loop that iterates over the testing_capabilities
-        # The inner loop is a short included script to loop over a list of test tasks
-        #
-        - name: Run capability-specific verifications
-          loop: "{{ testing_capabilities }}"
-          include_tasks: verify-capability.yml
-          loop_control:
-            loop_var: capability
-            label: "Verifying {{ capability }} capability"
+    # Each capability has its own rescue (verify-capability.yml): one failing doesn't stop the next
+    - name: Run capability-specific verifications
+      ansible.builtin.include_tasks: verify-capability.yml
+      loop: "{{ testing_capabilities }}"
+      loop_control:
+        loop_var: capability
+        label: "Verifying {{ capability }} capability"
 
-        # .......................................................................
-        - name: Run post-verify container diagnostics
-          ansible.builtin.include_tasks:
-            file: "{{ project_root }}/molecule/shared/diagnostics/main.yml"
-          vars:
-            report_suffix: "postverify"
-
-        # .......................................................................
-        - name: Report Results
-          ansible.builtin.include_tasks:
-            file: report.yml
-
-      rescue:
-        # Capture error context for Matrix event
-        - name: Capture error context
-          ansible.builtin.set_fact:
-            verify_error_task: "{{ ansible_failed_task.name | default('unknown') }}"
-            verify_error_msg: "{{ ansible_failed_result.msg | default('unknown error') }}"
-
-        - name: Log verification pipeline error
-          ansible.builtin.debug:
-            msg:
-              - "Verification pipeline failed"
-              - "  Task: {{ verify_error_task }}"
-              - "  Error: {{ verify_error_msg }}"
-              - "  Partial results collected: {{ all_verify_results.keys() | list }}"
-
-        # Mark all tested capabilities as failed if not already recorded
-        - name: Mark pipeline error in verify failed
-          ansible.builtin.set_fact:
-            all_verify_failed: "{{ all_verify_failed | combine({'pipeline_error': true}) }}"
-
-      always:
-        # Always post to Matrix — captures both normal completion and pipeline errors
-        - name: Post verification results to Matrix
-          ansible.builtin.include_tasks:
-            file: matrix-notify.yml
-          when: lookup('env', 'MATRIX_NOTIFY_ENABLED') | default('false') | bool
+    - name: Run post-verify container diagnostics
+      ansible.builtin.include_tasks:
+        file: "{{ project_root }}/molecule/shared/diagnostics/main.yml"
+      vars:
+        report_suffix: "postverify"
 
     # .......................................................................
-    # TODO: review this.
-    - name: Create verification status map
-      set_fact:
-        verification_status: >-
-          {{
-            verification_status | default({}) | combine(
-              { capability: hostvars[inventory_hostname][capability + '_verify_failed'] | default(false) }
-            )
-          }}
+    # Results in the shared format. A capability with no recorded result counts as FAILED.
+    # Start empty: roles/influxdb3/tasks/verify.yml sets its own fact named verify_results.
+    - name: Start the shared results empty
+      ansible.builtin.set_fact:
+        verify_results: {}
+
+    - name: Results in the shared format
+      vars:
+        _failed: "{{ capability_failed[capability] | default(true) | bool }}"
+        _error: >-
+          {{ capability_errors[capability] | default({'task': 'verify', 'msg': 'checks failed (see details)'}
+             if _failed else {}) }}
+      ansible.builtin.set_fact:
+        verify_results: >-
+          {{ verify_results | default({}) | combine({capability:
+               {'kind': 'capability', 'status': 'FAILED' if _failed else 'PASSED'}
+               | combine(_error)
+               | combine({'details': capability_details[capability]} if capability_details[capability] is defined else {})}) }}
       loop: "{{ testing_capabilities }}"
       loop_control:
         loop_var: capability
 
-    # .......................................................................
-    # Check for pipeline errors from rescue block
-    - name: Include pipeline errors in verification status
-      set_fact:
-        verification_status: "{{ verification_status | combine(all_verify_failed) }}"
-      when: all_verify_failed is defined and all_verify_failed.keys() | list | length > 0
+    - name: Capability results
+      ansible.builtin.debug:
+        msg: "{{ verify_results | dict2items | map(attribute='key') | zip(verify_results | dict2items | map(attribute='value.status')) | map('join', ': ') | list }}"
+
+    # Run record (stage 1 of the reporting chain): molecule/shared/run-record/SCHEMA.md
+    - name: Run record
+      ansible.builtin.include_tasks: "{{ project_root }}/molecule/shared/run-record/write-run-record.yml"
+      vars:
+        run_record_collection: solti-monitoring
+        run_record_kind: capability
+
+    # Obsidian: capability notes, run summary, hub notes (shared code)
+    - name: Obsidian notes
+      when: lookup('env', 'OBSIDIAN_ENABLED', default='true') | bool
+      ansible.builtin.include_tasks: "{{ project_root }}/molecule/shared/obsidian/notes.yml"
+      vars:
+        testing_services: "{{ testing_capabilities }}"
+        obsidian_service_lines: >-
+          {{ dict(testing_capabilities | zip(testing_capabilities | map('extract', monitoring_capabilities)
+               | map(attribute='roles') | map('join', ', ') | map('regex_replace', '^(.*)$', '**Roles**: \1')
+               | map('split', '\n'))) }}
+        obsidian_extra_links:
+          - {note: preverify-diagnostics, label: Pre-verify diagnostics}
+          - {note: postverify-diagnostics, label: Post-verify diagnostics}
 
     # .......................................................................
     - name: Final verification check
-      fail:
-        msg: "Verifications failed: {{ verification_status | dict2items | selectattr('value', 'true') | map(attribute='key') | list | join(', ') }}"
-      when: verification_status.values() | list | select('true') | list | length > 0
+      ansible.builtin.fail:
+        msg: >-
+          Verifications failed: {{ verify_results | dict2items | rejectattr('value.status', 'eq', 'PASSED')
+          | map(attribute='key') | join(', ') }}
+      when: verify_results | dict2items | rejectattr('value.status', 'eq', 'PASSED') | list | length > 0
 
     # .......................................................................
-    - name: Run Gitlab CI only tasks
+    - name: Run GitHub CI only tasks
       when: on_github
       ansible.builtin.include_tasks: "verify-github.yml"

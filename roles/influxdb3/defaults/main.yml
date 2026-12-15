@@ -11,6 +11,7 @@ influxdb3_force_configure: false  # Force reconfiguration
 
 # Package Installation
 influxdb3_package_name: "influxdb3-core"
+influxdb3_package_state: "present"  # "latest" upgrades in place (use with a stopped service or influxdb3_force_reload)
 influxdb3_user: "influxdb3"  # Created by package
 influxdb3_group: "influxdb3"  # Created by package
 influxdb3_config_path: "/etc/influxdb3/influxdb3-core.conf"
@@ -29,7 +30,11 @@ influxdb3_plugin_dir: "/var/lib/influxdb3/plugins"
 influxdb3_database: "telegraf"  # Default database
 influxdb3_databases: ["telegraf", "metrics"]  # All databases to create
 influxdb3_admin_token: ""  # Auto-generated if empty
-influxdb3_retention_period: ""  # Optional retention (e.g., "30d")
+influxdb3_retention_period: ""  # Retention for string entries in influxdb3_databases (e.g. "30d"); empty = forever. Immutable after creation in Core.
+# influxdb3_databases entries may also be dicts: { name: telegraf, retention: 90d }
+
+# Hide token-bearing task output (standard: <role>_no_log)
+influxdb3_no_log: "{{ mylab_nolog | default(true) }}"
 
 # Testing mode
 influxdb3_test: false  # Skip credential saves in test mode

@@ -1,7 +1,7 @@
 ---
 namespace: jackaltx
 name: solti_monitoring
-version: 1.0.1
+version: 1.1.0
 readme: README.md
 authors:
   - Jackaltx <jack@jackaltx.com>
@@ -19,37 +19,55 @@ tags:
 dependencies:
   "community.general": ">=10.0.0"
 
-repository: http://github.com/jackaltx/solti_monitoring_collection
-documentation: http://solti.jackaltx.com
-homepage: http://github.com/jackaltx/solti_monitoring_collection
-issues: http://github.com/jackaltx/solti_monitoring_collection/issue/tracker
+repository: https://github.com/jackaltx/solti-monitoring
+documentation: https://solti.jackaltx.com
+homepage: https://github.com/jackaltx/solti-monitoring
+issues: https://github.com/jackaltx/solti-monitoring/issues
 
 build_ignore:
-  - "data"
-  - "verify_output"
-  - ".git"
-  - ".github"
-  - "tmp"
   - "*.tar.gz"
+  - "*.retry"
+  - "*.bak"
+  - "*.backup"
   - "*.log"
-  - "logs"
-  - "solti-venv"
-  - "venv"
-  - ".venv"
-  - "__pycache__"
   - "*.pyc"
+  - "__pycache__"
   - ".pytest_cache"
-  - "molecule"
-  - "*/molecule"
-  - "tests"
-  - "*/tests"
+  - ".github"
+  - ".claude"
   - ".ansible"
-  - "bin"
-  - "*/bin"
-  - "playbooks"
-  - "inventory"
+  - "molecule"
   - "docs"
-  - "CLAUDE.md"
-  - "roles/shared"
+  - "tmp"
+  - "verify_output"
+  - "logs"
+  - "bin"
+  - "data"
+  - "inventory"
+  - "playbooks"
+  - "group_vars"
+  - "roles/*/tests"
+  - "roles/*/molecule"
+  - "roles/*/bin"
   - "roles/TESTING.template.md"
   - "roles/*/Jacks-README.md"
+  - "svc-manage.sh"
+  - "run-podman-tests.sh"
+  - "run-proxmox-tests.sh"
+  - "backup-before-cleanup.sh"
+  - "create_symlinks.sh"
+  - "*.deprecated"
+  - "requirements.txt"
+  - "solti-venv*"
+  - "venv"
+  - ".venv"
+  - "JACKALTX.md"
+  - "CLAUDE.md"
+  - "solti-docs.yml"
+  - ".lint-progress.yml"
+  - ".markdownlintrc"
+  - ".markdownlintignore"
+  - ".gitignore"
+  - ".yamllint"
+  - ".ansible-lint"
+  - "ansible.cfg"

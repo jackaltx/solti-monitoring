@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+### Added
+
+- telegraf: MariaDB input (`telegraf_client` user on 127.0.0.1, restart on change, `wsrep_*` fields dropped)
+- telegraf: `inputs.internal`, conntrack input when the kernel has it, nstat with `dump_zeros`
+- telegraf: downsampled long-retention copy of metrics, on by default
+- telegraf, influxdb3: `<role>_package_state` for in-place upgrades
+- influxdb3: retention per database; `no_log` on token handling
+- alloy: `ispconfig_auth` source for ISPConfig panel logins (`alloy_monitor_ispconfig_auth`)
+- alloy: `alloy_log_acls`, recursive read plus default ACLs for log trees its groups can't reach
+- Molecule `proxmox-clone` scenario: a fresh linked clone per run, destroyed afterwards
+  (`run-proxmox-tests.sh`)
+- Each test run writes a run record (`run.json`) and Obsidian notes, one result per capability
+
+### Changed
+
+- Molecule `podman` scenario works under Molecule 26 (`driver: default`); platforms Debian 12/13,
+  Rocky 9, Ubuntu 24 (`run-podman-tests.sh -p`)
+- Verify runs each capability (logs, metrics) on its own: one failure no longer stops the other
+- InfluxDB v2 is no longer tested; the metrics path is InfluxDB 3 (`influxdb` role kept, unmaintained)
+- CI `github` scenario verifies against InfluxDB 3
+- `svc-manage.sh` replaces `manage-svc.sh` and `svc-exec.sh`; Matrix notifications are opt-in
+  (`SOLTI_MATRIX_LOG`)
+- Facts read through `ansible_facts`; alloy and telegraf verify check the client side only
+
+### Fixed
+
+- The 1.0.1 package left out `roles/shared`, which alloy, loki, telegraf, influxdb and
+  influxdb3 include: those roles failed when installed from Galaxy
+- telegraf: service enabled and started (Fedora/RHEL packages don't enable it)
+- telegraf: inputs collected twice; stale `output-*.conf` files not in `telegraf_outputs` removed
+- influxdb3: token could leak in verify output on failure
+- influxdb3: force flags cast to bool (strict conditionals in ansible-core 2.22)
+- alloy: `ispconfig_auth` never set `auth_result`/`is_alert`; matches ISPConfig's "Failed login for user"
+- shared/influxdb: no extra apt repo when `influxdata-archive-keyring` manages it
+- `ansible.cfg`: `remote_tmp` per user
+
+### Removed
+
+- Verify Matrix notifier (`matrix-notify.yml`); CI failure analysis posts to the PR or commit instead
+- Retired scripts: `prepare-solti-env.sh`, `solti-init.sh`, `test-matrix.yml`
+
+## [1.0.1] - 2026-04-03
+
 ### Added
 
 - Debian 13 (Trixie) support for all roles
@@ -42,5 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLAUDE.md with development context
 - Test execution scripts (run-podman-tests.sh, run-proxmox-tests.sh)
 
-[Unreleased]: https://github.com/jackaltx/solti-monitoring/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/jackaltx/solti-monitoring/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/jackaltx/solti-monitoring/compare/1.0.1...v1.1.0
+[1.0.1]: https://github.com/jackaltx/solti-monitoring/compare/v1.0.0...1.0.1
 [1.0.0]: https://github.com/jackaltx/solti-monitoring/releases/tag/v1.0.0

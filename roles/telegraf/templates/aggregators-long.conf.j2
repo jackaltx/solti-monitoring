@@ -1,0 +1,28 @@
+# Managed by Ansible (solti-monitoring telegraf role) — do not edit.
+# Downsampled copy for long-retention outputs (telgraf2influxdb_configs entries
+# with downsample: true). Raw metrics still go to the normal outputs
+# (drop_original = false). The "downsample" tag routes these metrics to the long
+# outputs (tagpass) and keeps them out of the raw ones (tagdrop); long outputs
+# strip the tag before writing.
+
+# Gauges: mean/min/max per window. cpu-total only (per-core dropped).
+[[aggregators.basicstats]]
+  alias = "long_gauges"
+  period = "{{ telegraf_downsample_period }}"
+  drop_original = false
+  stats = ["mean", "min", "max"]
+  namepass = ["cpu", "mem", "swap", "system", "processes", "disk", "netstat"]
+  [aggregators.basicstats.tagdrop]
+    cpu = ["cpu[0-9]*"]
+  [aggregators.basicstats.tags]
+    downsample = "{{ telegraf_downsample_period }}"
+
+# Counters: average per-second rate over the window, plus the last raw value.
+[[aggregators.basicstats]]
+  alias = "long_counters"
+  period = "{{ telegraf_downsample_period }}"
+  drop_original = false
+  stats = ["non_negative_rate", "last"]
+  namepass = ["diskio", "net", "kernel"]
+  [aggregators.basicstats.tags]
+    downsample = "{{ telegraf_downsample_period }}"

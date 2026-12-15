@@ -220,7 +220,7 @@
           become: false
           ansible.builtin.copy:
             content: "{{ metrics_test_results }}"
-            dest: "{{ distro_results_dir }}/unit-influxdb-{{ ansible_date_time.epoch }}.yml"
+            dest: "{{ distro_results_dir }}/unit-influxdb-{{ ansible_facts.date_time.epoch }}.yml"
             mode: "0644"
           delegate_to: localhost
 
@@ -237,7 +237,7 @@
                 influxdb_service: {{ influxdb_service_check | to_json }}
                 telegraf_service: {{ telegraf_service_check | to_json }}
               capability: metrics
-              distribution: {{ ansible_distribution | lower }}
+              distribution: {{ ansible_facts.distribution | lower }}
               timestamp: {{ verify_timestamp }}
-            dest: "{{ distro_results_dir }}/verify-metrics-status-{{ ansible_date_time.epoch }}.yml"
+            dest: "{{ distro_results_dir }}/verify-metrics-status-{{ ansible_facts.date_time.epoch }}.yml"
             mode: "0644"

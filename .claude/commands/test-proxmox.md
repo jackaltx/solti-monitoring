@@ -2,114 +2,47 @@
 
 ## Purpose
 
-Run integration tests using Proxmox VMs for full integration testing. Tests the solti-monitoring collection roles in actual virtual machines on Proxmox infrastructure.
+Run the `proxmox-clone` molecule scenario: a fresh linked clone of the latest template on a
+Proxmox node, destroyed after the run. Use it for final validation on real VMs.
 
 ## Parameters
 
-The command accepts up to 2 parameters:
-
-1. **Distro** (optional): `all` (default), `debian`, `rocky`
-2. **Capabilities** (optional): `all` (default), `logs`, `metrics`
+1. **Distro** (optional): `debian12` (default), `debian13`, `rocky9`, `rocky10`
+   (also accept `debian` → `debian12`, `rocky` → `rocky9`)
+2. **Capabilities** (optional): `all` (default) → `logs,metrics`, or `logs`, `metrics`
+3. **Slot** (optional): a clone slot name; default is the slots file's
+   `clone_default_slot_monitoring`. Two runs at once need two slots.
 
 ## Process
 
-### 1. Parse Parameters
+1. From the collection root, show what will run, then:
 
-- Extract distro and capabilities from user input
-- Set defaults: distro=all, capabilities=all
-- Map distro names:
-  - `debian` → `PROXMOX_DISTRO=debian` (uses debian-12-template)
-  - `rocky` → `PROXMOX_DISTRO=rocky` (uses rocky9-template)
-  - `all` → unset (tests both distros sequentially)
-- Map capabilities:
-  - `logs` → `MOLECULE_CAPABILITIES=logs`
-  - `metrics` → `MOLECULE_CAPABILITIES=metrics`
-  - `all` → `MOLECULE_CAPABILITIES=logs,metrics`
+   ```bash
+   ./run-proxmox-tests.sh -d <distro> -c <capabilities> [-n <slot>]
+   ```
 
-### 2. Validate Proxmox Environment
+   About 7 minutes per run. Run it in the background and wait for it to finish.
 
-Check for required Proxmox environment variables:
-
-- `PROXMOX_URL` - Proxmox API endpoint
-- `PROXMOX_USER` - API user
-- `PROXMOX_TOKEN_ID` - API token ID
-- `PROXMOX_TOKEN_SECRET` - API token secret
-- `PROXMOX_NODE` - Target Proxmox node
-
-If any are missing:
-
-- Show clear error message listing missing variables
-- Suggest sourcing: `source ~/.secrets/proxmox-exports`
-- Exit without running tests
-
-### 3. Display Test Configuration
-
-Show the user what will be tested:
-
-```
-Running Proxmox integration tests:
-- Distro: [debian/rocky/all]
-- Capabilities: [logs/metrics/logs,metrics]
-- Proxmox Node: [node name]
-- VM Name: uut-vm
-```
-
-### 4. Execute Tests
-
-Run: `./run-proxmox-tests.sh` with environment variables set
-
-- Script automatically activates venv
-- Creates VM from template
-- Runs `molecule test -s proxmox`
-- Test sequence: dependency → cleanup → destroy → syntax → create → prepare → converge → idempotence → side_effect → verify → cleanup → destroy
-- For `all` distros: runs both debian and rocky sequentially
-
-### 5. Report Results
-
-- Show test output summary for each distro
-- Report log file locations: `verify_output/integration_{distro}_{timestamp}.log`
-- On failure: suggest examining the log file and checking Proxmox console
-- Warn if VMs weren't cleaned up (check Proxmox interface)
+2. Report:
+   - the summary at the end of the log
+     (`verify_output/proxmox-clone-<slot>-<distro>-test-<date>.out`)
+   - each capability's result (the `Capability results` task)
+   - where the notes and the run record went
+   - on failure: the failing capability, task and message; and whether the clone was destroyed
+     (`ssh <node> sudo qm list`; destroy only touches `uut-monitoring-clone` in 9100–9199)
 
 ## Usage Examples
 
-```bash
-# Test all distributions with all capabilities
-/test-proxmox
-
-# Test only Debian
-/test-proxmox debian
-
-# Test only Rocky with metrics capability
-/test-proxmox rocky metrics
-
-# Test all distros with logs only
-/test-proxmox all logs
+```text
+/test-proxmox                     # Debian 12
+/test-proxmox rocky10 metrics
+/test-proxmox debian13 all <slot-b>
 ```
 
 ## Prerequisites
 
-- Python virtual environment (solti-venv) with molecule installed
-- Proxmox environment variables configured (see step 2)
-- LAB_TLD set in `~/.secrets/LabProvision`
-- Proxmox templates available:
-  - `debian-12-template`
-  - `rocky9-template`
-- Network connectivity to Proxmox host
-- Sufficient resources on target Proxmox node
-
-## Expected Behavior
-
-- Full test cycle per distro: 10-20 minutes
-- Creates VMs, runs tests, destroys VMs
-- Creates detailed logs per distro in `verify_output/` directory
-- Returns success/failure status
-
-## Notes
-
-- VMs are created with name `uut-vm` (destroyed between distros)
-- Default VM IP: `192.168.101.90` (configurable via `MOLECULE_IP`)
-- The script `run-proxmox-tests.sh` handles venv activation and template selection
-- If tests fail, check Proxmox console for VM state
-- VMs should be automatically destroyed, but verify in Proxmox UI if tests abort
-- More resource-intensive than Podman tests - use for final validation
+- The workspace venv `../solti-venv` (or a local `solti-venv`); the runner activates it
+- A slots file: `CLONE_SLOTS_FILE`, default `../solti-inventory/proxmox-clones.yml`
+  (example: `molecule/proxmox-clone/clone-slots.example.yml`)
+- SSH to the slot's node with passwordless `sudo qm`; no Proxmox API token is needed
+- `jackaltx.solti_platforms` installed (clone_latest_template) and templates on the node

@@ -5,7 +5,7 @@
 ### 1. Test Configuration (Safe - No Service Restart)
 
 ```bash
-cd mylab
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
 ansible-playbook --become-password-file ~/.secrets/lavender.pass \
   ./playbooks/fleur/91-fleur-alloy-test.yml
 ```
@@ -20,8 +20,8 @@ ansible-playbook --become-password-file ~/.secrets/lavender.pass \
 ### 2. Deploy Service
 
 ```bash
-cd mylab
-./manage-svc.sh alloy deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh alloy deploy
 ```
 
 **Expected Results:**
@@ -35,8 +35,8 @@ cd mylab
 
 ```bash
 # Automated verification
-cd mylab
-./svc-exec.sh alloy verify
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh alloy verify
 
 # Manual checks
 systemctl status alloy
@@ -187,7 +187,7 @@ alloy_additional_groups: []  # Groups to add alloy user to for log access
 
 ```bash
 # Renders config to /tmp and validates - does NOT restart service
-cd mylab
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
 ansible-playbook --become-password-file ~/.secrets/lavender.pass \
   ./playbooks/fleur/91-fleur-alloy-test.yml
 ```
@@ -216,7 +216,7 @@ cat /tmp/alloy-test-config-<timestamp>.alloy
 
 ```bash
 # ONLY run this after test passes!
-cd mylab
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
 ansible-playbook --become-password-file ~/.secrets/lavender.pass \
   ./playbooks/fleur/22-fleur-alloy.yml
 ```
@@ -547,8 +547,8 @@ alloy_loki_endpoints:
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh alloy deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh alloy deploy
 ```
 
 **Verify:**
@@ -580,8 +580,8 @@ alloy_custom_args: "--disable-reporting --server.http.listen-addr=127.0.0.1:1234
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh -h fleur alloy deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh -h fleur alloy deploy
 ```
 
 **Verify:**
@@ -639,8 +639,8 @@ alloy_loki_endpoints:
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh -h webserver alloy deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh -h webserver alloy deploy
 ```
 
 **Verify:**
@@ -677,7 +677,7 @@ alloy_loki_endpoints:
 
 **Deploy:**
 ```bash
-cd mylab
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
 ansible-playbook --become-password-file ~/.secrets/lavender.pass \
   ./playbooks/fleur/91-fleur-alloy-test.yml  # Test first!
 
@@ -708,7 +708,7 @@ curl -G "http://10.10.0.11:3100/loki/api/v1/query" \
 
 ```bash
 # Test config without deploying
-cd mylab
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
 ansible-playbook --become-password-file ~/.secrets/lavender.pass \
   ./playbooks/fleur/91-fleur-alloy-test.yml
 
@@ -936,8 +936,8 @@ sudo usermod -aG adm alloy
 alloy_additional_groups: ['adm', 'git']
 
 # Redeploy
-cd mylab
-./manage-svc.sh alloy deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh alloy deploy
 ```
 
 ### "component X is not defined"
@@ -969,8 +969,8 @@ sudo grep 'ExecStart' /etc/systemd/system/alloy.service
 alloy_custom_args: "--disable-reporting --server.http.listen-addr=0.0.0.0:12345"
 
 # Redeploy
-cd mylab
-./manage-svc.sh alloy deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh alloy deploy
 ```
 
 ### Logs not appearing in Loki
@@ -1013,8 +1013,8 @@ sudo grep -A 10 'service_type="wireguard"' /etc/alloy/config.alloy
 alloy_monitor_wg: true
 
 # Redeploy
-cd mylab
-./manage-svc.sh alloy deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh alloy deploy
 ```
 
 ## References

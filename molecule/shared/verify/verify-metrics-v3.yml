@@ -145,56 +145,6 @@
           ✓ No errors found in logs for influxdb3-core service
           {% endif %}
 
-    # .........................................................................................................
-    # Write Obsidian file with frontmatter (memory-efficient pattern)
-    - name: Write Obsidian metrics-v3 capability file
-      become: false
-      delegate_to: localhost
-      ansible.builtin.copy:
-        content: |
-          ---
-          capability: metrics-v3
-          status: {{ 'FAILED' if metrics_v3_verify_failed else 'PASSED' }}
-          distribution: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}
-          timestamp: {{ verify_timestamp }}
-          tags:
-            - metrics-v3
-            - influxdb3
-            - telegraf
-            - {{ ansible_facts['distribution'] | lower }}
-          services:
-            - influxdb3-core.service
-            - telegraf.service
-          ---
-
-          # Metrics v3 Capability Verification
-
-          [[index|← Back to Test Run]]
-
-          {{ metrics_v3_test_results }}
-
-          ---
-
-          ## Raw Verification Data
-
-          <details>
-          <summary>Expand to see full test results data</summary>
-
-          ```yaml
-          {{ metrics_v3_test_results }}
-          ```
-
-          </details>
-        dest: "{{ obsidian_run_dir }}/metrics-v3-capability.md"
-        mode: "0644"
-      when: metrics_v3_test_results is defined and metrics_v3_verify_failed is defined
-
-    # .........................................................................................................
-    # Add to all_verify_results using task name as key - store FILE PATH not content
-    - name: Add metrics v3 file path to results dictionary
-      set_fact:
-        all_verify_results: "{{ all_verify_results | combine({'metrics-v3': obsidian_run_dir + '/metrics-v3-capability.md'}) }}"
-      when: metrics_v3_test_results is defined and metrics_v3_verify_failed is defined
 
     - name: set output location directory for test results (distro with major version)
       ansible.builtin.set_fact:
@@ -214,7 +164,7 @@
       become: false
       ansible.builtin.copy:
         content: "{{ metrics_v3_test_results }}"
-        dest: "{{ distro_results_dir }}/metrics-v3-collection-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/metrics-v3-collection-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"
       delegate_to: localhost
 
@@ -235,6 +185,12 @@
       set_fact:
         all_verify_failed: "{{ all_verify_failed | combine({'metrics_v3': metrics_v3_verify_failed}) }}"
 
+    # Capability result for verify/main.yml (run record + Obsidian notes; shared code)
+    - name: Record metrics capability result
+      ansible.builtin.set_fact:
+        capability_failed: "{{ capability_failed | default({}) | combine({capability: metrics_v3_verify_failed | bool}) }}"
+        capability_details: "{{ capability_details | default({}) | combine({capability: metrics_v3_test_results}) }}"
+
     # Save verification results
     - name: Record metrics v3 verification failed status
       when: metrics_v3_verify_failed | bool
@@ -254,13 +210,21 @@
           capability: metrics_v3
           distribution: {{ distro_results_dir }}
           timestamp: {{ verify_timestamp }}
-        dest: "{{ distro_results_dir }}/verify-metrics-v3-status-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-metrics-v3-status-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"
 
   rescue:
     - name: Record v3 verification failure
       set_fact:
         metrics_v3_verify_failed: true
+
+    - name: Record metrics capability failure
+      ansible.builtin.set_fact:
+        capability_failed: "{{ capability_failed | default({}) | combine({capability: true}) }}"
+        capability_errors: >-
+          {{ capability_errors | default({}) | combine({capability: {
+               'task': ansible_failed_task.name | default('?'),
+               'msg': ansible_failed_result.msg | default('')}}) }}
 
     - name: Log verification failure details (v3)
       delegate_to: localhost
@@ -270,5 +234,5 @@
           error: Unexpected failure during InfluxDB v3 verification process
           timestamp: {{ verify_timestamp }}
           distribution: {{ distro_results_dir }}
-        dest: "{{ distro_results_dir }}/verify-metrics-v3-failure-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-metrics-v3-failure-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"

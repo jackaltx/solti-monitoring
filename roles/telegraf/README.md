@@ -195,13 +195,13 @@ The included utility scripts make deploying and managing Telegraf simpler:
 
 ```bash
 # Deploy Telegraf using the management script
-./manage-svc telegraf deploy
+./svc-manage.sh telegraf deploy
 
 # Verify Telegraf is working correctly
-./svc-exec telegraf verify
+./svc-manage.sh telegraf verify
 
 # Deploy to a specific host
-./manage-svc -h monitoring01 telegraf deploy
+./svc-manage.sh -h monitoring01 telegraf deploy
 ```
 
 ### Comprehensive Configuration
@@ -441,13 +441,13 @@ Common issues and solutions:
 1. **Service fails to start**
    - Check logs with `journalctl -u telegraf`
    - Verify configuration with `telegraf --config /etc/telegraf/telegraf.conf --test`
-   - Use the verification script: `./svc-exec telegraf verify`
+   - Use the verification script: `./svc-manage.sh telegraf verify`
 
 2. **No metrics being reported**
    - Verify InfluxDB endpoint is correct and accessible
    - Check token has correct permissions
    - Verify network connectivity
-   - Use `./svc-exec telegraf verify1` for connection checks
+   - Use `./svc-manage.sh telegraf verify1` for connection checks
 
 3. **Missing application metrics**
    - Verify application module is enabled
@@ -455,72 +455,35 @@ Common issues and solutions:
    - Verify service permissions for monitoring
 
 4. **Need to quickly reinstall the service**
-   - Use the management script: `./manage-svc telegraf remove && ./manage-svc telegraf deploy`
+   - Use the management script: `./svc-manage.sh telegraf remove && ./svc-manage.sh telegraf deploy`
 
 ## Utility Scripts
 
 This role can be easily managed using the following utility scripts included in the project:
 
-### manage-svc.sh
+### svc-manage.sh
 
-This script helps manage service deployment states using dynamically generated Ansible playbooks.
+One script for lifecycle and tasks, using dynamically generated playbooks. Run from the collection root.
 
 ```bash
-Usage: manage-svc [-h HOST] <service> <action>
+Usage: svc-manage.sh [-i INVENTORY] [-h HOST] [-y] [-K] <service> <command> [ansible-playbook args]
 
-Options:
-  -h HOST    Target host from inventory (default: uses hosts defined in role)
+  -i INVENTORY   Inventory file or directory (default: $SOLTI_INVENTORY)
+  -h HOST        Target (default: <service>_svc group, or the only host of a single-host inventory)
+  -y             Skip safety prompts
+  -K             Use sudo for task commands (state commands always do)
 
-Services:
-  - loki
-  - alloy
-  - influxdb
-  - telegraf
-
-Actions:
-  - prepare
-  - deploy
-  - install  # Alias for deploy
-  - remove
+State commands:  deploy, remove (DELETE_DATA=true also removes data)
+Task commands:   any file in roles/<service>/tasks/ (verify, verify1, ...)
 ```
 
 **Examples:**
 
 ```bash
-# Deploy Telegraf to default hosts
-./manage-svc telegraf deploy
-
-# Remove Telegraf from a specific host
-./manage-svc -h monitoring01 telegraf remove
+./svc-manage.sh -i inventory/hosts/monitoring01.yml telegraf deploy
+./svc-manage.sh -i inventory/hosts/monitoring01.yml -K telegraf verify     # verify reads root-owned paths
+./svc-manage.sh -i inventory/hosts/monitoring01.yml telegraf remove
 ```
-
-### svc-exec.sh
-
-This script executes specific tasks within a role for targeted operations like verification or configuration.
-
-```bash
-Usage: svc-exec [-K] [-h HOST] <service> [entry]
-
-Options:
-  -K        - Prompt for sudo password (needed for some operations)
-  -h HOST   - Target specific host from inventory
-
-Parameters:
-  service   - The service to manage
-  entry     - The entry point task (default: verify)
-```
-
-**Examples:**
-
-```bash
-# Run verification tasks for Telegraf on default hosts
-./svc-exec telegraf verify
-
-# Run specific verification task on a particular host
-./svc-exec -h monitoring01 telegraf verify1
-```
-
-These scripts provide a convenient way to manage the lifecycle and perform specific operations on the Telegraf role.
 
 ## License
 

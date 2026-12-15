@@ -4,6 +4,10 @@
 # - logs_verify_failed: boolean indicating if any verification check failed
 # - logs_test_results: formatted string containing full test results and system status
 #
+- name: Set output location for test results (distro with major version)
+  ansible.builtin.set_fact:
+    distro_results_dir: "{{ report_root }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}"
+
 - name: Verify metrics system components
   block:
     #
@@ -31,6 +35,13 @@
       changed_when: false
       failed_when: false
 
+    - name: Count recent Alloy write errors (last 10 min)
+      ansible.builtin.shell: >-
+        journalctl -u alloy --since '-10min' --no-pager 2>/dev/null
+        | grep -cE 'level=(error|warn).*component_id=loki\.write' || true
+      register: alloy_write_errors
+      changed_when: false
+
     # ..........................................................................
     # Configuration checks
     #
@@ -44,17 +55,11 @@
 
     # .....................................................................
     # Get service versions for reporting
-    - name: Get service versions
-      block:
-        - name: Get Loki version
-          command: loki --version
-          register: loki_version
-          changed_when: false
-
-        - name: Get Alloy version
-          command: alloy --version
-          register: alloy_version
-          changed_when: false
+    # alloy is a client: don't assume loki is installed on this host
+    - name: Get Alloy version
+      ansible.builtin.command: alloy --version
+      register: alloy_version
+      changed_when: false
 
     # ######################################################################
     # Reporting section
@@ -74,10 +79,11 @@
           Timestamp: {{ verify_timestamp }}
 
           Service Versions:
-          - Alloy: {{ alloy_version.stdout }}
+          - Alloy: {{ alloy_version.stdout_lines | first }}
 
           Alloy Integration:
-          - Connection Status: {{ 'Established' if not connection_check.failed else 'Not Connected' }}
+          - Connection Status: {{ 'Established' if connection_check.rc == 0 else 'Not Connected (idle or down)' }}
+          - Write errors (10 min): {{ alloy_write_errors.stdout | trim }}
           - Network Connections:
           {{ connection_check.stdout_lines | default([]) | to_nice_yaml | indent(8) }}
 
@@ -92,11 +98,9 @@
     - name: Set logs_verify_failed fact
       ansible.builtin.set_fact:
         logs_verify_failed: >-
-          {{ 
-            (port_check.failed | default(false)) or 
-            (loki_service_check.failed | default(false)) or 
+          {{
             (alloy_service_check.failed | default(false)) or
-            (api_check.failed | default(false))
+            ((alloy_write_errors.stdout | trim | int) > 0)
           }}
 
     # Add to all_verify_results using task name as key
@@ -104,9 +108,6 @@
       set_fact:
         all_verify_failed: "{{ all_verify_failed | combine({'logs': logs_verify_failed}) }}"
 
-    - name: set output location directory for test results (distro with major version)
-      ansible.builtin.set_fact:
-        distro_results_dir: "{{ report_root }}/{{ ansible_facts['distribution'] | lower }}{{ ansible_facts['distribution_major_version'] }}"
 
     # .......................................................................
     # .......................................................................
@@ -129,7 +130,7 @@
           delegate_to: localhost
           ansible.builtin.copy:
             content: "{{ logs_test_results }}"
-            dest: "{{ distro_results_dir }}/log-collection-{{ ansible_date_time.epoch }}-1.yml"
+            dest: "{{ distro_results_dir }}/log-collection-{{ ansible_facts.date_time.epoch }}-1.yml"
             mode: "0644"
 
   # ......................................................................................................
@@ -138,6 +139,15 @@
     - name: Record verification failure
       ansible.builtin.set_fact:
         logs_verify_failed: true
+        all_verify_failed: "{{ all_verify_failed | default({}) | combine({'logs': true}) }}"
+
+    - name: Ensure local directory for the failure record
+      become: false
+      delegate_to: localhost
+      ansible.builtin.file:
+        path: "{{ distro_results_dir }}"
+        state: directory
+        mode: "0755"
 
     - name: Log verification failure details
       become: false
@@ -145,8 +155,9 @@
       ansible.builtin.copy:
         content: |
           verify_result: failed
-          error: Unexpected failure during verification process
+          failed_task: {{ ansible_failed_task.name | default('unknown') | to_json }}
+          error: {{ ansible_failed_result.msg | default('unknown') | to_json }}
           timestamp: {{ verify_timestamp }}
-          distribution: {{ ansible_distribution | lower }}
-        dest: "{{ distro_results_dir }}/verify-logs-failure-{{ ansible_date_time.epoch }}-1.yml"
+          distribution: {{ ansible_facts.distribution | lower }}
+        dest: "{{ distro_results_dir }}/verify-logs-failure-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"

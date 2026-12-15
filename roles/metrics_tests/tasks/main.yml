@@ -221,7 +221,7 @@
     - name: Create local data directory for test results
       become: false
       ansible.builtin.file:
-        path: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_distribution | lower }}"
+        path: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_facts.distribution | lower }}"
         state: directory
         mode: "0755"
       delegate_to: localhost
@@ -231,7 +231,7 @@
       ansible.builtin.copy:
         content: |
           === Monitor Stack Integration Test Results ===
-          Timestamp: {{ ansible_date_time.iso8601 }}
+          Timestamp: {{ ansible_facts.date_time.iso8601 }}
 
           Service Status:
           - InfluxDB: {{ ansible_facts.services[influxdb_service_name].state }} ({{ influxdb_service_name }})
@@ -265,7 +265,7 @@
           {% endif %}
           Last 50 log entries:
             {{ telegraf_logs.stdout_lines | to_nice_yaml | indent(8) }}
-        dest: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_distribution | lower }}/metrics_collection_integration_results.yml"
+        dest: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_facts.distribution | lower }}/metrics_collection_integration_results.yml"
         mode: "0644"
       delegate_to: localhost
       when: influxdb_version == '2'
@@ -275,7 +275,7 @@
       ansible.builtin.copy:
         content: |
           === Monitor Stack Integration Test Results ===
-          Timestamp: {{ ansible_date_time.iso8601 }}
+          Timestamp: {{ ansible_facts.date_time.iso8601 }}
 
           Service Status:
           - InfluxDB: {{ ansible_facts.services[influxdb_service_name].state }} ({{ influxdb_service_name }})
@@ -307,7 +307,7 @@
           {% endif %}
           Last 50 log entries:
             {{ telegraf_logs.stdout_lines | to_nice_yaml | indent(8) }}
-        dest: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_distribution | lower }}/metrics_collection_integration_results.yml"
+        dest: "{{ report_root }}/{{ ansible_host | lower }}_{{ ansible_facts.distribution | lower }}/metrics_collection_integration_results.yml"
         mode: "0644"
       delegate_to: localhost
       when: influxdb_version == '3'

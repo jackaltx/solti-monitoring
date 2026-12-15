@@ -39,7 +39,7 @@ local.file_match "caddy_external_access" {
   path_targets = [{
     __address__ = "localhost",
     __path__    = "/var/log/caddy/external_access.log",
-    hostname    = "{{ ansible_fqdn }}",
+    hostname    = "{{ ansible_facts.fqdn }}",
     job         = "caddy",
     log_source  = "external",
   }]
@@ -49,7 +49,7 @@ local.file_match "caddy_internal_access" {
   path_targets = [{
     __address__ = "localhost",
     __path__    = "/var/log/caddy/internal_access.log",
-    hostname    = "{{ ansible_fqdn }}",
+    hostname    = "{{ ansible_facts.fqdn }}",
     job         = "caddy",
     log_source  = "internal",
   }]

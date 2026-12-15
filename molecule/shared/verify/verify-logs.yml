@@ -162,56 +162,6 @@
           {% endfor %}
           {% endif %}
 
-    # .............................................................................................
-    # Write Obsidian file with frontmatter (memory-efficient pattern)
-    - name: Write Obsidian logs capability file
-      become: false
-      delegate_to: localhost
-      ansible.builtin.copy:
-        content: |
-          ---
-          capability: logs
-          status: {{ 'FAILED' if logs_verify_failed else 'PASSED' }}
-          distribution: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}
-          timestamp: {{ verify_timestamp }}
-          tags:
-            - logs
-            - loki
-            - alloy
-            - {{ ansible_facts['distribution'] | lower }}
-          services:
-            - loki.service
-            - alloy.service
-          ---
-
-          # Logs Capability Verification
-
-          [[index|← Back to Test Run]]
-
-          {{ logs_test_results }}
-
-          ---
-
-          ## Raw Verification Data
-
-          <details>
-          <summary>Expand to see full test results data</summary>
-
-          ```yaml
-          {{ logs_test_results }}
-          ```
-
-          </details>
-        dest: "{{ obsidian_run_dir }}/logs-capability.md"
-        mode: "0644"
-      when: logs_test_results is defined and logs_verify_failed is defined
-
-    # .............................................................................................
-    # Add to all_verify_results using task name as key - store FILE PATH not content
-    - name: Add logs file path to results dictionary
-      ansible.builtin.set_fact:
-        all_verify_results: "{{ all_verify_results | combine({'logs-shared': obsidian_run_dir + '/logs-capability.md'}) }}"
-      when: logs_test_results is defined and logs_verify_failed is defined
 
     - name: set output location directory for test results (distro with major version)
       ansible.builtin.set_fact:
@@ -236,7 +186,7 @@
           delegate_to: localhost
           ansible.builtin.copy:
             content: "{{ logs_test_results }}"
-            dest: "{{ distro_results_dir }}/log-collection-{{ ansible_date_time.epoch }}-1.yml"
+            dest: "{{ distro_results_dir }}/log-collection-{{ ansible_facts.date_time.epoch }}-1.yml"
             mode: "0644"
 
     # ......................................................................................................
@@ -258,6 +208,12 @@
       set_fact:
         all_verify_failed: "{{ all_verify_failed | combine({'logs': logs_verify_failed}) }}"
 
+    # Capability result for verify/main.yml (run record + Obsidian notes; shared code)
+    - name: Record logs capability result
+      ansible.builtin.set_fact:
+        capability_failed: "{{ capability_failed | default({}) | combine({capability: logs_verify_failed | bool}) }}"
+        capability_details: "{{ capability_details | default({}) | combine({capability: logs_test_results}) }}"
+
     # ..........................................................................
     - name: Save verification status
       become: false
@@ -277,7 +233,7 @@
           capability: logs
           distribution: {{ ansible_facts['distribution'] | lower }}
           timestamp: {{ verify_timestamp }}
-        dest: "{{ distro_results_dir }}/verify-logs-status-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-logs-status-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"
 
   # ......................................................................................................
@@ -286,6 +242,14 @@
     - name: Record verification failure
       ansible.builtin.set_fact:
         logs_verify_failed: true
+
+    - name: Record logs capability failure
+      ansible.builtin.set_fact:
+        capability_failed: "{{ capability_failed | default({}) | combine({capability: true}) }}"
+        capability_errors: >-
+          {{ capability_errors | default({}) | combine({capability: {
+               'task': ansible_failed_task.name | default('?'),
+               'msg': ansible_failed_result.msg | default('')}}) }}
 
     - name: Log verification failure details
       become: false
@@ -296,5 +260,5 @@
           error: Unexpected failure during verification process
           timestamp: {{ verify_timestamp }}
           distribution: {{ ansible_facts['distribution'] | lower }}
-        dest: "{{ distro_results_dir }}/verify-logs-failure-{{ ansible_date_time.epoch }}-1.yml"
+        dest: "{{ distro_results_dir }}/verify-logs-failure-{{ ansible_facts.date_time.epoch }}-1.yml"
         mode: "0644"

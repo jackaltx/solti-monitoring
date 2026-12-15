@@ -7,7 +7,7 @@
   block:
     # - name: Package install
     #   ansible.builtin.include_tasks:
-    #     file: "../../shared/grafana/tasks/{{ ansible_os_family }}-install.yml"
+    #     file: "../../shared/grafana/tasks/{{ ansible_facts.os_family }}-install.yml"
     #   vars:
     #     package: alloy
 

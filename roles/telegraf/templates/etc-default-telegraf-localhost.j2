@@ -3,11 +3,11 @@
 #
 # This is used all of the homelab. 
 
-{% for server_name, config in telgraf2influxdb_configs.items() %}{% if server_name in telegraf_outputs %}
+{% for server_name, config in telgraf2influxdb_configs.items() %}{% if server_name in telegraf_outputs_effective %}
 {{ server_name|upper|replace('-', '_') }}="{{ config.token }}"
 {% endif %}{% endfor %}
 
 {% if influxdb_mariadb == true %}
 # Credentials for MySQL monitoring
-MYSQL_ACCESS="telegraf-client:{{ telegraf_mysql_auth }}@tcp"
+MYSQL_ACCESS="{{ telegraf_mysql_user }}:{{ telegraf_mysql_auth | replace('\\', '\\\\') | replace('"', '\\"') }}@tcp"
 {% endif %}

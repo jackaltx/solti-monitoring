@@ -17,18 +17,18 @@
 
     - name: Generate test run ID for correlation
       set_fact:
-        test_run_id: "{{ ansible_date_time.epoch }}-{{ lookup('password', '/dev/null chars=ascii_letters,digits length=8') }}"
+        test_run_id: "{{ ansible_facts.date_time.epoch }}-{{ lookup('password', '/dev/null chars=ascii_letters,digits length=8') }}"
 
     - name: Prepare test results document
       set_fact:
         es_doc:
           {
             "test_run_id": "{{ test_run_id }}",
-            "timestamp": "{{ ansible_date_time.iso8601 }}",
+            "timestamp": "{{ ansible_facts.date_time.iso8601 }}",
             "environment":
               {
-                "distribution": "{{ ansible_distribution }}",
-                "version": "{{ ansible_distribution_version }}",
+                "distribution": "{{ ansible_facts.distribution }}",
+                "version": "{{ ansible_facts.distribution_version }}",
                 "molecule_scenario": "{{ lookup('env', 'MOLECULE_SCENARIO_NAME') }}",
                 "git_branch": "{{ lookup('pipe', 'git rev-parse --abbrev-ref HEAD') }}",
                 "git_commit": "{{ lookup('pipe', 'git rev-parse HEAD') }}",

@@ -15,7 +15,7 @@
         path:
           - "/etc/{{ package }}"
           - "/etc/systemd/system/{{ service_name }}*"
-        dest: "/root/{{ package }}_backup_{{ ansible_date_time.iso8601 }}.tar.gz"
+        dest: "/root/{{ package }}_backup_{{ ansible_facts.date_time.iso8601 }}.tar.gz"
         format: gz
       when: backup_config | default(false)
       become: true

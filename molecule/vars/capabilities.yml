@@ -23,7 +23,7 @@
 #  Note: we are inbetween times for Influxdb. V3 is radically different
 #  from V2.  No built in gui. allows S3 buckets. Python based plugins for alerting.
 #
-#  So for now, I will test both versions influxd.
+#  Only InfluxDB v3 is tested (v2 dropped from the molecule tests 2026-12-14).
 #
 # ..............................................................
 # Version 2
@@ -61,7 +61,6 @@ monitoring_capabilities:
 
   metrics:
     roles:
-      - influxdb
       - influxdb3
       - telegraf
     required_packages:
@@ -77,18 +76,13 @@ monitoring_capabilities:
         - procps-ng
       Rocky: *redhat_metrics_deps
     verify_role_tasks:
-      influxdb:
-        - verify.yml
       influxdb3:
         - verify.yml
         - verify-collecting.yml
     verify_tasks:
-      - verify-metrics.yml
       - verify-metrics-v3.yml
     service_names:
-      - influxdb
       - influxdb3-core
       - telegraf
     service_ports:
-      - 8086
       - 8181

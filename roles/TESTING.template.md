@@ -5,8 +5,8 @@
 ### 1. Deploy Service
 
 ```bash
-cd mylab
-./manage-svc.sh [SERVICE_NAME] deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh [SERVICE_NAME] deploy
 ```
 
 **Expected Results:**
@@ -19,8 +19,8 @@ cd mylab
 
 ```bash
 # Automated verification
-cd mylab
-./svc-exec.sh [SERVICE_NAME] verify
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh [SERVICE_NAME] verify
 
 # Manual checks
 systemctl status [SERVICE_NAME]
@@ -154,8 +154,8 @@ export MOLECULE_IP=10.0.50.100    # Static IP for test VM
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh [SERVICE_NAME] deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh [SERVICE_NAME] deploy
 ```
 
 **Verify:**
@@ -227,8 +227,8 @@ journalctl -u [SERVICE_NAME] -n 50 --no-pager
 
 ```bash
 # Deploy both services
-./manage-svc.sh [related_service] deploy
-./manage-svc.sh [SERVICE_NAME] deploy
+./svc-manage.sh [related_service] deploy
+./svc-manage.sh [SERVICE_NAME] deploy
 
 # Verify integration
 [integration_verification_commands]

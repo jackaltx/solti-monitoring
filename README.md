@@ -1,15 +1,8 @@
 # Ansible Collection - jackaltx.solti_monitoring
 
-A comprehensive monitoring ecosystem for modern infrastructure, integrating metrics and log collection using Telegraf, InfluxDB, Alloy, and Loki.  This an Ansible project organized to be tested via molecule using containers and virtual machines.  This supports
-provided a tested, deployment-ready set of roles within a testing framwork
+A comprehensive monitoring ecosystem for modern infrastructure, integrating metrics and log collection using Telegraf, InfluxDB3, Alloy, and Loki. This collection is organized to be tested via Molecule using containers and virtual machines.
 
-Developers Note:  These roles are intended to be used in a separate set of playbooks to create a common monitoring fabric. There are sample playbooks.  There is a
-harness in place to allow basic integration testing.
-
-One of my goals was to explore molecule testing on a variety of hosts.
-These roles are tested three places on RHEL and Debian distributions. This is being developed on a RHEL based linux,
-which makes using podman containers a viable choice for local testing. Second, this is tested on Proxmox hosted virtual machine.
-Lastly, using Github CI engine. Free Github CI is slow and time restricted, so that will fail sometimes.
+Roles are tested in three environments on RHEL and Debian distributions: locally with Podman containers for fast iteration, on Proxmox-hosted virtual machines for full-stack validation, and via GitHub Actions CI for automated regression testing.
 
 This project demonstrates how to:
 
@@ -24,11 +17,14 @@ This project demonstrates how to:
 
 ```
 solti/
-├── solti-monitor/      # System monitoring and metrics collection (this project)
+├── solti-monitoring/   # System monitoring and metrics collection (this project)
 ├── solti-conductor/    # Proxmox management and orchestration
-├── solti-ensemble/     # Support tools and shared utilities
-├── solti-containers/   # Support containers for testing (Minio, Vault, Mattermost, ...)
-└── solti-score/        # Documentation and playbooks (private only for now)
+├── solti-ensemble/     # Security and service hardening
+├── solti-podman/       # Rootless Podman service deployment
+├── solti-docker/       # Docker Compose service deployment
+├── solti-platforms/    # Proxmox VM and template management
+├── solti-matrix-mgr/   # Matrix user/room provisioning
+└── solti-matrix-bots/  # Matrix bot deployment
 ```
 
 ## Architecture Overview
@@ -42,7 +38,7 @@ Recently the project started to focus on "active response" technologies.
 #### Metrics Pipeline
 
 - **[Telegraf](roles/telegraf/README.md)** (Client): Collects system and application metrics
-- **[InfluxDB](roles/influxdb/README.md)** (Server): Stores time-series metrics data
+- **[InfluxDB3](roles/influxdb3/README.md)** (Server): Stores time-series metrics data
 - Supports customizable input plugins and multiple output configurations
 
 #### Logging Pipeline
@@ -64,22 +60,22 @@ Recently the project started to focus on "active response" technologies.
   - System-level verification of the entire stack
 
 - **Utility Scripts**: Purpose-built scripts for efficient operations
-  - `manage-svc.sh`: Service lifecycle management
-  - `svc-exec.sh`: Task-oriented service operations
+  - `svc-manage.sh`: Service lifecycle (deploy/remove) and any role task (verify/verify1/...)
   - Integration test runners and reporting tools
 
 ## Getting Started
 
 ### Prerequisites
 
-- Ansible 2.9 or higher
-- Python 3.6 or higher
+- Ansible 2.15 or higher
+- Python 3.9 or higher
 - For local testing:
-  - Podman or Docker (for container-based testing)
+  - Podman (primary) or Docker (for container-based testing)
   - Proxmox environment (for VM-based testing)
 - Supported platforms:
-  - Debian 11/12 (primary support)
-  - Rocky Linux 9 (experimental support)
+  - Debian 12/13 (primary support)
+  - Rocky Linux 9/10 (supported)
+  - Ubuntu 24.04 (supported)
 
 ### Installation
 
@@ -91,9 +87,13 @@ ansible-galaxy collection install jackaltx.solti_monitoring
 
 ### Server Components
 
+#### [InfluxDB3](roles/influxdb3/README.md)
+
+**Time Series Database for Metrics Storage** - Automated InfluxDB v3.x installation with bucket management, token-based authentication, and S3-compatible object storage backend. The active metrics server role; supersedes the v2.x `influxdb` role.
+
 #### [InfluxDB](roles/influxdb/README.md)
 
-**Time Series Database for Metrics Storage** - Automated InfluxDB v2.x installation with bucket management, token-based authentication, and support for both local disk and S3-compatible storage. Includes initial setup, organization configuration, and integration preparation for Telegraf clients.
+**Time Series Database (v2.x, legacy)** - InfluxDB v2.x installation with local disk and NFS storage options. Not actively maintained; new installations should use `influxdb3`.
 
 #### [Loki](roles/loki/README.md)
 
@@ -125,12 +125,6 @@ ansible-galaxy collection install jackaltx.solti_monitoring
 
 **Metrics Pipeline Verification** - Integration testing for the InfluxDB-Telegraf metrics collection stack. Verifies data ingestion, query functionality, bucket configuration, and health status.
 
-### Services
-
-#### [NFS Client Mount]((roles/nfs-client/README.md))
-
-**NFS Client Mount** - This is deprecated.  An artifact from influxdb v1 and v2.  V3 has S3 capability.
-
 ## Deployment Patterns
 
 ### Quick Deploy with Utility Scripts
@@ -138,29 +132,32 @@ ansible-galaxy collection install jackaltx.solti_monitoring
 This builds a dynamic playbook to manage a service.
 
 ```bash
-$ ./manage-svc.sh 
-Usage: manage-svc.sh [-h HOST] <service> <action>
+$ ./svc-manage.sh
+Usage: svc-manage.sh [-i INVENTORY] [-h HOST] [-y] [-K] <service> <command> [ansible-playbook args]
 
-Services: loki, alloy, influxdb, telegraf
-Actions: remove, install, deploy, prepare
+Services: alloy, influxdb, influxdb3, loki, telegraf
+State commands: deploy, remove
+Task commands: any file in roles/<service>/tasks/ (verify, verify1, ...)
 ```
+
+The inventory comes from `-i` or `$SOLTI_INVENTORY`.
 
 Deploy using inventory default groups:
 
 ```bash
 # Deploy a metrics server
-./manage-svc.sh influxdb deploy
+./svc-manage.sh influxdb deploy
 
 # Deploy a log server
-./manage-svc.sh loki deploy
+./svc-manage.sh loki deploy
 ```
 
 Or target specific hosts:
 
 ```bash
 # Deploy clients to specific hosts
-./manage-svc.sh -h client01 telegraf deploy
-./manage-svc.sh -h client01 alloy deploy
+./svc-manage.sh -h client01 telegraf deploy
+./svc-manage.sh -h client01 alloy deploy
 ```
 
 ### Complete Stack Deployment
@@ -270,85 +267,51 @@ alloy_monitor_bind9: true
 
 ### Molecule Framework
 
-Multiple test scenarios are available for comprehensive verification:
+Three scenarios share the same converge roles and verify:
 
-- **GitHub**: CI-focused testing with Podman containers
-- **Podman**: Local container-based testing
-- **Proxmox**: Full stack VM-based testing
+- **podman**: local systemd containers (Debian 12/13, Rocky 9, Ubuntu 24)
+- **proxmox-clone**: a fresh Proxmox VM per run (Debian 12/13, Rocky 9/10), destroyed afterwards
+- **github**: CI containers on the GitHub runner (main and PRs to main)
 
-### Test Results as Obsidian Vault
+Container images are factory-default SSH containers sourced from the
+[`testing-containers`](https://github.com/jackaltx/testing-containers) repo
+(Debian 12/13, Rocky 9/10, Ubuntu 24). They are minimal by design — just enough
+for Ansible to connect and test against. See
+[docs/MOLECULE_TESTING_ARCHITECTURE.md](docs/MOLECULE_TESTING_ARCHITECTURE.md).
 
-Test results are automatically organized into an Obsidian-compatible knowledge graph structure at `verify_output/obsidian/`. This provides:
+### CI Notifications
 
-**Why Obsidian?**
+Lint and syntax check results post to the `#solti-ci` Matrix room via the shared
+`notify-matrix` workflow from `solti-matrix-mgr`. When a workflow fails on `main`,
+`analyze-failure` sends the failed log to Claude for a root-cause analysis and posts it as a
+comment on the pull request (or on the commit).
 
-- **Cross-linked Navigation**: Jump between test runs, capabilities, and diagnostics
-- **Distribution Tracking**: Separate indexes for Debian, Rocky, Ubuntu test histories
-- **Chronological Index**: All test runs in time order with pass/fail status
-- **Rich Metadata**: YAML frontmatter enables filtering and searching in Obsidian
-- **Collapsible Details**: Full raw data preserved in expandable sections
-- **Version Control Ready**: Plain markdown files track in git
+### Test Results
 
-**Structure:**
-
-```text
-verify_output/obsidian/
-├── index.md                              # Chronological index (all runs)
-├── Debian12-Index.md                     # Distribution-specific indexes
-├── Rocky9-Index.md
-└── runs/
-    └── 2026-03-28-debian12-204137/       # Each test run
-        ├── index.md                      # Run overview with links
-        ├── preverify-diagnostics.md      # Pre-test system state
-        ├── logs-capability.md            # Loki/Alloy results
-        ├── metrics-capability.md         # InfluxDB/Telegraf results
-        └── postverify-diagnostics.md     # Post-test system state
-```
-
-**Usage:**
-
-1. Open `verify_output/obsidian/` as an Obsidian vault
-2. Start at `index.md` for chronological view
-3. Or use distribution indexes (e.g., `Debian12-Index.md`)
-4. Click wiki-style links to navigate between related documents
-5. Use Obsidian's graph view to visualize test relationships
+Every verify writes a run record (`verify_output/runs/<run_id>/<platform>.json`) and
+Obsidian notes: one per capability, a run summary, and hub pages by platform and capability.
+See [docs/OBSIDIAN_OUTPUT.md](docs/OBSIDIAN_OUTPUT.md).
 
 ### Running Tests
 
 #### Podman Tests (Fast, Local)
 
 ```bash
-# All platforms (Debian, Rocky, Ubuntu)
-./run-podman-tests.sh
-
-# Single platform testing
-MOLECULE_PLATFORM_NAME=uut-ct0 ./run-podman-tests.sh  # Debian
-MOLECULE_PLATFORM_NAME=uut-ct1 ./run-podman-tests.sh  # Rocky
-MOLECULE_PLATFORM_NAME=uut-ct2 ./run-podman-tests.sh  # Ubuntu
-
-# Test specific capabilities
-MOLECULE_CAPABILITIES=logs ./run-podman-tests.sh      # Loki/Alloy only
-MOLECULE_CAPABILITIES=metrics ./run-podman-tests.sh   # InfluxDB/Telegraf only
+./run-podman-tests.sh                      # Debian 12, logs + metrics
+./run-podman-tests.sh -p rocky9 -c logs    # one platform, one capability
+./run-podman-tests.sh -p all               # every platform
 ```
 
 #### Proxmox Tests (Full VMs)
 
-**VM Template Requirements:**
-
-- Minimum 8 CPU cores
-- Minimum 16GB RAM
-- Note: Cloning process does not modify template resource allocation
-
 ```bash
-# All distros (Rocky9, Rocky10, Debian12, Debian13)
-./run-proxmox-tests.sh
-
-# Single distro testing
-PROXMOX_DISTRO=rocky9 ./run-proxmox-tests.sh
-PROXMOX_DISTRO=rocky10 ./run-proxmox-tests.sh
-PROXMOX_DISTRO=debian12 ./run-proxmox-tests.sh
-PROXMOX_DISTRO=debian13 ./run-proxmox-tests.sh
+./run-proxmox-tests.sh                          # Debian 12
+./run-proxmox-tests.sh -d rocky10               # debian12, debian13, rocky9, rocky10
+./run-proxmox-tests.sh -n <slot> -d debian13    # a second slot runs in parallel
 ```
+
+A slot (node, VMID, IP, size) comes from a private file named by `CLONE_SLOTS_FILE`; see
+`molecule/proxmox-clone/clone-slots.example.yml`.
 
 ### Verification System
 
@@ -360,46 +323,22 @@ The multi-layered verification system provides confidence in deployment:
 
 ```bash
 # Run verification for Loki
-./svc-exec.sh loki verify
+./svc-manage.sh loki verify
 
 # Run extended verification
-./svc-exec.sh loki verify1
+./svc-manage.sh loki verify1
 
 # Run specific tasks
-./svc-exec.sh influxdb backup
+./svc-manage.sh influxdb backup
 ```
 
 ## Utility Scripts
 
-### manage-svc.sh
+### svc-manage.sh
 
-Service lifecycle management with dynamically generated playbooks.
-
-### svc-exec.sh  
-
-Task-oriented service operations for verification and maintenance.
-
-Both scripts provide convenient ways to manage the monitoring stack without manually creating playbooks.
-
-## Installation
-
-```bash
-ansible-galaxy collection install jackaltx.solti_monitoring
-```
-
-## Usage
-
-```yaml
-- hosts: monitoring_servers
-  roles:
-    - jackaltx.solti_monitoring.influxdb
-    - jackaltx.solti_monitoring.loki
-
-- hosts: monitored_servers  
-  roles:
-    - jackaltx.solti_monitoring.telegraf
-    - jackaltx.solti_monitoring.alloy
-```
+One generator for both state commands (`deploy`/`remove`, run `main.yml` with become) and task
+commands (any `tasks/<file>.yml` via `tasks_from`, no become unless `-K`). Add a capability by
+dropping a task file into the role; the script needs no change.
 
 ## License
 

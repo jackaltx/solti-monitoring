@@ -5,8 +5,8 @@
 ### 1. Deploy Service
 
 ```bash
-cd mylab
-./manage-svc.sh loki deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh loki deploy
 ```
 
 **Expected Results:**
@@ -20,8 +20,8 @@ cd mylab
 
 ```bash
 # Automated verification
-cd mylab
-./svc-exec.sh loki verify
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh loki verify
 
 # Manual checks
 systemctl status loki
@@ -310,8 +310,8 @@ loki_local_storage: true
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh loki deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh loki deploy
 ```
 
 **Verify:**
@@ -349,8 +349,8 @@ loki_access_key: "minioadmin"
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh loki deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh loki deploy
 ```
 
 **Verify:**
@@ -389,11 +389,11 @@ loki_access_key: "{{ vault_s3_secret_key }}"
 **Deploy:**
 ```bash
 # Deploy Loki
-cd mylab
-./manage-svc.sh -h monitor11 loki deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh -h monitor11 loki deploy
 
 # Deploy Alloy on log shippers
-./manage-svc.sh -h fleur alloy deploy
+./svc-manage.sh -h fleur alloy deploy
 ```
 
 **Verify:**
@@ -423,8 +423,8 @@ auth_enabled: true
 
 **Deploy:**
 ```bash
-cd mylab
-./manage-svc.sh loki deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh loki deploy
 ```
 
 **Verify:**
@@ -768,8 +768,8 @@ sudo grep endpoint /etc/loki/config.yml
 loki_endpoint: "correct-host:9000"
 
 # Redeploy
-cd mylab
-./manage-svc.sh loki deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh loki deploy
 ```
 
 ### "access denied" to S3 bucket
@@ -787,8 +787,8 @@ loki_key_id: "correct-access-key"
 loki_access_key: "correct-secret-key"
 
 # Redeploy
-cd mylab
-./manage-svc.sh loki deploy
+cd solti-monitoring   # export SOLTI_INVENTORY=inventory/hosts/<host>.yml (or pass -i)
+./svc-manage.sh loki deploy
 ```
 
 ### "too many outstanding requests"
@@ -915,8 +915,8 @@ sudo systemctl start loki
 
 ```bash
 # Deploy both
-./manage-svc.sh loki deploy
-./manage-svc.sh alloy deploy
+./svc-manage.sh loki deploy
+./svc-manage.sh alloy deploy
 
 # Check Alloy metrics show writes
 curl http://localhost:12345/metrics | grep loki_write_sent_entries_total

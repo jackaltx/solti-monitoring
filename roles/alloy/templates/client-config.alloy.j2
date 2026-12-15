@@ -143,6 +143,10 @@ loki.source.journal "read" {
 {% include 'apache-ispconfig.alloy.j2' %}
 {% endif %}
 
+{% if alloy_monitor_ispconfig_auth | default(false) %}
+{% include 'ispconfig-auth.alloy.j2' %}
+{% endif %}
+
 {% if alloy_monitor_fail2ban | default(false) %}
 {% include 'fail2ban.alloy.j2' %}
 {% endif %}

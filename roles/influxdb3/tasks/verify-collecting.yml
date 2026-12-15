@@ -98,9 +98,9 @@
     - name: Gather collection verification results
       ansible.builtin.set_fact:
         collection_verify_results:
-          timestamp: "{{ verify_timestamp | default(ansible_date_time.iso8601) }}"
-          hostname: "{{ ansible_hostname }}"
-          distribution: "{{ ansible_distribution }}"
+          timestamp: "{{ verify_timestamp | default(ansible_facts.date_time.iso8601) }}"
+          hostname: "{{ ansible_facts.hostname }}"
+          distribution: "{{ ansible_facts.distribution }}"
           database: "telegraf"
           tables_count: "{{ tables_list | length }}"
           tables: "{{ tables_list }}"
@@ -131,7 +131,7 @@
 
     - name: Ensure verify output directory exists
       ansible.builtin.file:
-        path: "{{ report_root | default(playbook_dir + '/verify_output') }}/{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}"
+        path: "{{ report_root | default(playbook_dir + '/verify_output') }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}"
         state: directory
         mode: "0755"
       delegate_to: localhost
@@ -140,7 +140,7 @@
     - name: Save collection verification report
       ansible.builtin.copy:
         content: "{{ collection_verify_results | to_nice_yaml }}"
-        dest: "{{ report_root | default(playbook_dir + '/verify_output') }}/{{ ansible_distribution | lower }}{{ ansible_distribution_major_version }}/influxdb3-collecting-{{ ansible_hostname }}-{{ verify_timestamp | default(ansible_date_time.epoch) }}.yml"
+        dest: "{{ report_root | default(playbook_dir + '/verify_output') }}/{{ ansible_facts.distribution | lower }}{{ ansible_facts.distribution_major_version }}/influxdb3-collecting-{{ ansible_facts.hostname }}-{{ verify_timestamp | default(ansible_facts.date_time.epoch) }}.yml"
         mode: "0644"
       delegate_to: localhost
       become: false

@@ -9,4 +9,13 @@
   ping_timeout = "{{ item.value.ping_timeout }}"
   read_idle_timeout = "{{ item.value.read_idle_timeout }}"
   insecure_skip_verify = {{ item.value.insecure_skip_verify|lower }}
-
+{% if item.value.downsample | default(false) | bool %}
+  ## Long-retention output: only the downsampled copy, without the routing tag
+  tagexclude = ["downsample"]
+  [outputs.influxdb_v2.tagpass]
+    downsample = ["*"]
+{% else %}
+  ## Raw output: never the downsampled copy
+  [outputs.influxdb_v2.tagdrop]
+    downsample = ["*"]
+{% endif %}

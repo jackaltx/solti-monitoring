@@ -27,13 +27,15 @@ If yes, prompt for brief description of changes.
 Verify if Podman containers already exist:
 
 ```bash
-molecule list -s podman
+podman ps --filter name=uut-debian12 --format '{{.Names}} {{.Status}}'
 ```
+
+(Not `molecule list`: it validates every scenario, and `github` fails molecule 26's checks.)
 
 If containers don't exist or are not created:
 
-- Activate venv: `source solti-venv/bin/activate`
-- Run: `MOLECULE_PLATFORM_NAME=uut-ct0 molecule create -s podman`
+- Activate the venv (step 4)
+- Run: `MOLECULE_PLATFORM_NAME=uut-debian12 molecule create -s podman`
 - Inform user containers are being created (one-time setup)
 
 ### 3. Display Test Configuration
@@ -42,7 +44,7 @@ Show fixed configuration:
 
 ```
 Running quick smoke test:
-- Platform: Podman (Debian uut-ct0)
+- Platform: Podman (Debian uut-debian12)
 - Capabilities: logs,metrics
 - Mode: converge only (auto-cleanup on success)
 - Speed: ~30-60 seconds
@@ -51,7 +53,8 @@ Running quick smoke test:
 ### 4. Activate Virtual Environment
 
 ```bash
-source solti-venv/bin/activate
+source ../solti-venv/bin/activate   # workspace venv; a standalone clone: source solti-venv/bin/activate
+source ~/.secrets/LabProvision        # LAB_TLD for the image registry
 ```
 
 ### 5. Run Converge Only
@@ -59,7 +62,7 @@ source solti-venv/bin/activate
 Apply current changes (install and configure):
 
 ```bash
-MOLECULE_PLATFORM_NAME=uut-ct0 molecule converge -s podman
+MOLECULE_PLATFORM_NAME=uut-debian12 molecule converge -s podman
 ```
 
 Show converge output summary. This tests:
@@ -74,7 +77,7 @@ Show converge output summary. This tests:
 **On Success:**
 
 - Display: "✓ Code installs and configures successfully"
-- Auto-cleanup: Run `MOLECULE_PLATFORM_NAME=uut-ct0 molecule destroy -s podman`
+- Auto-cleanup: Run `MOLECULE_PLATFORM_NAME=uut-debian12 molecule destroy -s podman`
 - Clean exit, ready for next iteration
 
 **On Failure:**
@@ -85,13 +88,13 @@ Show converge output summary. This tests:
 
   ```bash
   # Shell into container for debugging
-  podman exec -it uut-ct0 /bin/bash
+  podman exec -it uut-debian12 /bin/bash
 
   # Or use molecule login
-  molecule login -s podman -h uut-ct0
+  molecule login -s podman -h uut-debian12
 
   # Check container logs
-  podman logs uut-ct0
+  podman logs uut-debian12
 
   # When done debugging, clean up manually:
   molecule destroy -s podman
@@ -118,7 +121,7 @@ Show converge output summary. This tests:
 
 ## Prerequisites
 
-- Python virtual environment (solti-venv) with molecule installed
+- The workspace venv `../solti-venv` (or a local `solti-venv`); `../bin/solti-venv.sh` (workspace root) creates or updates it
 - LAB_TLD set in `~/.secrets/LabProvision`
 - Podman installed and accessible
 - Testing container images available in registry
@@ -145,7 +148,7 @@ For full test cycle with verification, use `/test-podman` in full mode.
 
 ## Notes
 
-- Hardcoded to Debian (uut-ct0) for consistency and speed
+- Hardcoded to Debian (uut-debian12) for consistency and speed
 - **Skips verification phase entirely** - only tests installation/configuration
 - Skips idempotence check for faster iteration
 - **Smart cleanup**: Success = auto-destroy, Failure = keep for debugging

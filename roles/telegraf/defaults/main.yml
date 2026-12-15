@@ -23,8 +23,27 @@ telegraf_clean_inputs: false
 # used to scrape metrics on localhost alloy service
 telegraf_scrape_alloy: false
 
+# netfilter conntrack input; installed only where nf_conntrack is loaded
+telegraf_conntrack: true
+
+# "latest" upgrades telegraf in place (e.g. -e telegraf_package_state=latest)
+telegraf_package_state: "present"
+
 # a list of dashboards
 telegraf_outputs: [localhost]
+
+# Downsampled long-retention copy (on by default). For each listed output X,
+# the role also enables X_long when telgraf2influxdb_configs has it (entries
+# with downsample: true, e.g. bucket telegraf_long). Opt out per host:
+#   telegraf_downsample: false
+telegraf_downsample: true
+telegraf_downsample_period: "15m"
+
+# Effective outputs = listed + their _long partners (when downsampling).
+telegraf_outputs_effective: >-
+  {{ (telegraf_outputs + ((telegraf_outputs | map('regex_replace', '$', '_long')
+     | select('in', telgraf2influxdb_configs) | list) if (telegraf_downsample | bool) else []))
+     | unique }}
 
 # a list of places to ping
 telegraf_ping_loc:
@@ -41,5 +60,7 @@ telgraf2influxdb_configs: {}
 # used for static testing.  TODO go better idea!
 telegraf_localhost_token: "ChangeThisToYourInfluxbdToken"
 
-# mariadb/mysql monitoring capability
+# mariadb/mysql monitoring capability (influxdb_mariadb: true)
+# Needs: GRANT PROCESS, BINLOG MONITOR ON *.* (+ SELECT ON performance_schema.*)
+telegraf_mysql_user: "telegraf_client"
 telegraf_mysql_auth: "{{ lookup('env', 'MYSQL_AUTH') }}"
