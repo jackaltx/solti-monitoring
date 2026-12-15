@@ -14,6 +14,10 @@ exclude_paths:
   - tasks/create-fail.yml  # Non-existent file reference
   - molecule/shared/verify/matrix-notify.yml  # Requires unpublished solti_matrix_mgr collection
 
+# Not playbooks
+kinds:
+  - vars: "**/clone-slots*.yml"
+
 # Skip specific rules that are acceptable in this project
 skip_list:
   - role-name[path]  # Allow role names with underscores in shared/ directory

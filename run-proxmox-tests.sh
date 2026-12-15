@@ -1,195 +1,128 @@
 #!/usr/bin/env bash
 #
-# Molecule Unit Test Runner
+# run-proxmox-tests.sh - Run molecule/proxmox-clone: a fresh linked clone of the latest
+# template on a Proxmox node (qm over SSH, no API token), destroyed after the run.
 #
-#  Ansible Role integration tests must be run from the project root directory
-#  All script and run outputs will to be at  ./verify_output
-#  In verify ouput each Role will write it's results in disribution directories  (TODO overwite good/bad)
-#  This will clone linked templates of debian 12 and rocky 9 on my proxmox server.
-#  These test clones (units-under-test VM or uut-vm) are cloud-init instances (slow to start)
-#
-# Authors: Claude (Anthropic) & jackaltx
-# License: MIT
-# Date: 2024-12-18
+# Usage:
+#   ./run-proxmox-tests.sh                       # debian12, logs + metrics, default slot
+#   ./run-proxmox-tests.sh -d rocky9 -c logs
+#   ./run-proxmox-tests.sh -n <slot> -d debian13 # second slot, alongside a default-slot run
 
-set -euo pipefail
-IFS=$'\n\t'
+cd "$(dirname "$(readlink -f "$0")")" || exit 1  # paths below are collection-relative
 
-# Activate virtual environment if it exists
-if [ -f "solti-venv/bin/activate" ]; then
+SCENARIO="proxmox-clone"
+DISTRO="debian12"
+SLOT=""  # default: clone_default_slot_monitoring in the slots file
+CLONE_SLOTS_FILE="${CLONE_SLOTS_FILE:-../solti-inventory/proxmox-clones.yml}"
+[ -f "$CLONE_SLOTS_FILE" ] || CLONE_SLOTS_FILE="molecule/proxmox-clone/clone-slots.example.yml"
+CLONE_DISTROS="debian12 debian13 rocky9 rocky10"
+CAPABILITIES="logs,metrics"
+OUTPUT_DIR="./verify_output"
+DATE_STAMP=$(date +%Y%m%d-%H%M%S)
+
+show_help() {
+    cat << HELP
+Usage: ${0##*/} [OPTIONS]
+Run molecule/proxmox-clone: fresh clone of the latest template, destroyed after the run.
+
+Options:
+    -h, --help                 Display this help and exit
+    -d, --distro DISTRO        ${CLONE_DISTROS// /, } (default: ${DISTRO})
+    -n, --slot SLOT            clone slot (node, VMID, IP, memory, cores, disk) from
+                               \$CLONE_SLOTS_FILE (now: ${CLONE_SLOTS_FILE});
+                               default: clone_default_slot_monitoring. One run per slot
+                               at a time; different slots run in parallel
+    -c, --capabilities CAPS    comma-separated (default: ${CAPABILITIES});
+                               valid: see molecule/vars/capabilities.yml
+HELP
+}
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -h|--help) show_help; exit 0 ;;
+        -d|--distro) DISTRO="$2"; shift 2 ;;
+        -n|--slot) SLOT="$2"; shift 2 ;;
+        -c|--capabilities) CAPABILITIES="$2"; shift 2 ;;
+        *) echo "Unknown option: $1"; show_help; exit 1 ;;
+    esac
+done
+
+if [[ " $CLONE_DISTROS " != *" $DISTRO "* ]]; then
+    echo "Unknown distro: $DISTRO ($CLONE_DISTROS)"; exit 1
+fi
+
+valid_caps=($(grep -oE '^  [a-z0-9_]+:' molecule/vars/capabilities.yml | tr -d ' :'))
+IFS=',' read -ra CAPS_ARRAY <<< "$CAPABILITIES"
+for cap in "${CAPS_ARRAY[@]}"; do
+    if [[ " ${valid_caps[*]} " != *" $cap "* ]]; then
+        echo "Error: Invalid capability '$cap' (valid: ${valid_caps[*]})"; exit 1
+    fi
+done
+
+# Resolve the slot from the slots file (molecule reads the same file via CLONE_SLOT)
+SLOT_INFO=$(python3 - "$CLONE_SLOTS_FILE" "$SLOT" <<'PY'
+import sys, yaml
+data = yaml.safe_load(open(sys.argv[1]))
+slots = data.get("clone_slots", {})
+name = sys.argv[2] or data.get("clone_default_slot_monitoring") or data.get("clone_default_slot", "")
+if name not in slots:
+    sys.exit(f"Unknown slot '{name}' (have: {' '.join(slots)}) in {sys.argv[1]}")
+s = slots[name]
+missing = [k for k in ("node", "vmid", "ip", "gateway", "netmask", "memory", "cores", "disk") if k not in s]
+if missing:
+    sys.exit(f"Slot '{name}' is missing: {', '.join(missing)}")
+print(name, s["node"], s["vmid"], s["ip"], s["memory"], s["cores"], s["disk"])
+PY
+) || exit 1
+read -r SLOT SLOT_NODE SLOT_VMID SLOT_IP SLOT_MEM SLOT_CORES SLOT_DISK <<< "$SLOT_INFO"
+export CLONE_SLOTS_FILE="$(readlink -f "$CLONE_SLOTS_FILE")" CLONE_SLOT="$SLOT" CLONE_DISTRO="$DISTRO"
+# Own molecule state per slot, so parallel runs don't reset each other
+export MOLECULE_EPHEMERAL_DIRECTORY="${HOME}/.ansible/tmp/molecule.proxmox-clone-mon-${SLOT}"
+export MOLECULE_CAPABILITIES="$CAPABILITIES"
+TEST_NAME="${SCENARIO}-${SLOT}-${DISTRO}"
+
+mkdir -p "$OUTPUT_DIR"
+LOG_FILE="${OUTPUT_DIR}/${TEST_NAME}-test-${DATE_STAMP}.out"
+
+# Run record: one run_id for every platform in this run
+RUN_STARTED="${RUN_STARTED:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+RUN_ID="${RUN_ID:-solti-monitoring-$(date -u -d "$RUN_STARTED" +%Y%m%dT%H%M%SZ)-$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')}"
+export RUN_ID RUN_STARTED RUN_RECORD_TOOL="run-proxmox-tests.sh"
+
+{
+    echo "=== Molecule Proxmox Clone Test ==="
+    echo "Date:         $(date)"
+    echo "Capabilities: $CAPABILITIES"
+    echo "Clone:        ${DISTRO}, slot ${SLOT}: ${SLOT_NODE} VMID ${SLOT_VMID} ${SLOT_IP}, ${SLOT_MEM} MiB, ${SLOT_CORES} cores, ${SLOT_DISK}"
+    echo "Run:          $RUN_ID"
+    echo "Log:          $LOG_FILE"
+    echo "==================================="
+    echo
+} | tee "$LOG_FILE"
+
+if [ -d "solti-venv" ]; then
     source solti-venv/bin/activate
 else
-    echo "Warning: solti-venv not found. Run ./prepare-solti-env.sh first"
-    exit 1
+    echo "solti-venv not found. Run ./prepare-solti-env.sh first"; exit 1
 fi
-
-# Source development secrets (development environment only)
-# Long-term: migrate to HashiCorp Vault when key env vars are not set
 source ~/.secrets/LabProvision 2>/dev/null || true
-source ~/.secrets/proxmox-exports 2>/dev/null || true
-source ~/.secrets/LabGiteaToken 2>/dev/null || true
 
-# Configuration
-# Override with: PROXMOX_DISTRO=rocky ./run-proxmox-tests.sh
-#
-# Template names are mapped to distributions in molecule/proxmox/create.yml
-# The actual template VMID is discovered dynamically via solti-platforms role
-# using the smart VMID numbering system (rocky9=7000-7999, debian12=8000-8999)
-ALL_DISTRIBUTIONS=(
-    "rocky9:rocky9-template"
-    "rocky10:rocky10-template"
-    "debian12:debian-12-template"
-    "debian13:debian-13-template"
-)
+TEMP_OUTPUT=$(mktemp)
+{
+    # Clear molecule state first, so a leftover prepared=true can't skip prepare
+    molecule reset -s "$SCENARIO" 2>&1
+    molecule test -s "$SCENARIO" 2>&1
+    echo $? > "$TEMP_OUTPUT"
+} | tee -a "$LOG_FILE"
+TEST_EXIT_CODE=$(cat "$TEMP_OUTPUT")
+rm -f "$TEMP_OUTPUT"
 
-# Use specific distro if PROXMOX_DISTRO is set, otherwise test all
-if [[ -n "${PROXMOX_DISTRO:-}" ]]; then
-    DISTRIBUTIONS=()
-    for dist in "${ALL_DISTRIBUTIONS[@]}"; do
-        if [[ "${dist}" == "${PROXMOX_DISTRO}:"* ]]; then
-            DISTRIBUTIONS+=("${dist}")
-        fi
-    done
-    if [[ ${#DISTRIBUTIONS[@]} -eq 0 ]]; then
-        echo "Error: Unknown distro '${PROXMOX_DISTRO}'. Valid: rocky9, rocky10, debian12"
-        exit 1
-    fi
-else
-    DISTRIBUTIONS=("${ALL_DISTRIBUTIONS[@]}")
-fi
+{
+    echo
+    echo "=== Test Summary ==="
+    echo "Completed: $(date)"
+    if [ "$TEST_EXIT_CODE" -eq 0 ]; then echo "Status: SUCCESS"; else echo "Status: FAILED (exit $TEST_EXIT_CODE)"; fi
+} | tee -a "$LOG_FILE"
 
-
-# SMELL:  there is only ONE integration here?
-INTEGRATIONS=(
-    "proxmox"
-)
-OUTPUT_DIR="$(pwd)/verify_output"
-TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-
-# Color output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
-
-
-# Required environment variables check
-REQUIRED_ENV_VARS=(
-    "PROXMOX_URL"
-    "PROXMOX_USER"
-    "PROXMOX_TOKEN_ID"
-    "PROXMOX_TOKEN_SECRET"
-    "PROXMOX_NODE"
-)
-
-
-log() {
-    echo -e "[$(date +'%Y-%m-%d %H:%M:%S')] $*" | tee -a "${OUTPUT_DIR}/proxmox-${distro_name}-${TIMESTAMP}.log"
-}
-
-error() {
-    log "${RED}ERROR: $*${NC}"
-    exit 1
-}
-
-ensure_clean_state() {
-    local scenario=$1
-    log "${YELLOW}Ensuring clean state for ${scenario}${NC}"
-    
-    # First, try regular molecule destroy
-    molecule destroy -s "${scenario}" || true
-    
-    # Wait for any lingering processes
-    sleep 5
-    
-    # Clean molecule cache/state files
-    find .molecule -name "${scenario}" -type d -exec rm -rf {} + 2>/dev/null || true
-    find molecule -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
-    
-    # Final wait to ensure everything is settled
-    sleep 5
-}
-
-check_environment() {
-    local missing_vars=()
-    for var in "${REQUIRED_ENV_VARS[@]}"; do
-        if [[ -z "${!var:-}" ]]; then
-            missing_vars+=("$var")
-        fi
-    done
-    
-    if [[ ${#missing_vars[@]} -ne 0 ]]; then
-        error "Missing required environment variables: ${missing_vars[*]}"
-    fi
-}
-
-setup() {
-    mkdir -p "${OUTPUT_DIR}"
-    for integration_test in "${INTEGRATIONS[@]}"; do
-        [[ -d "molecule/${integration_test}" ]] || error "Test '${integration_test}' not found"
-    done
-}
-
-run_tests() {
-    local integration_test=$1
-    local distro_name=$2
-    local template=$3
-    local test_log="${OUTPUT_DIR}/${integration_test}-${distro_name}-${TIMESTAMP}.log"
-
-    log "${YELLOW}Testing ${integration_test} on ${distro_name} with ${template}${NC}"
-
-    # Ensure clean state before test
-    # ensure_clean_state "${integration_test}"
-    sleep 10
-
-    # Export template variable for this test run
-    # This is mapped to distribution name in molecule/proxmox/create.yml
-    # which then uses solti-platforms to find the latest template VMID
-    export PROXMOX_TEMPLATE="${template}"
-
-    # Run molecule test
-    if molecule test -s "${integration_test}" > "${test_log}" 2>&1; then
-        log "${GREEN}✓ ${integration_test} tests passed on ${distro_name}${NC}"
-        return 0
-    else
-        log "${RED}✗ ${integration_test} tests failed on ${distro_name}${NC}"
-        log "See detailed log: ${test_log}"
-        return 1
-    fi
-}
-
-main() {
-    check_environment
-    setup
-    
-    local failed_tests=()
-    
-    for integration_test in "${INTEGRATIONS[@]}"; do
-        [[ -f "molecule/${integration_test}/molecule.yml" ]] || continue
-        
-        for dist in "${DISTRIBUTIONS[@]}"; do
-            IFS=: read -r distro_name template <<< "${dist}"
-            
-            if ! run_tests "${integration_test}" "${distro_name}" "${template}"; then
-                failed_tests+=("${integration_test} on ${distro_name}")
-            fi
-        done
-    done
-
-    # Regenerate Obsidian indices from immutable run records
-    if [[ -d "${OUTPUT_DIR}/obsidian/runs" ]]; then
-        log "\n${YELLOW}Regenerating Obsidian indices${NC}"
-        ./bin/regenerate-obsidian-indices.sh "${OUTPUT_DIR}/obsidian"
-    fi
-
-    log "\nTest Summary:"
-    if [[ ${#failed_tests[@]} -eq 0 ]]; then
-        log "${GREEN}All tests passed successfully${NC}"
-    else
-        log "${RED}Failed tests:${NC}"
-        printf '%s\n' "${failed_tests[@]}" | tee -a "${OUTPUT_DIR}/proxmox-${distro_name}-${TIMESTAMP}.log"
-        exit 1
-    fi
-}
-
-main "$@"
+ln -sf "$(basename "${LOG_FILE}")" "${OUTPUT_DIR}/latest_${TEST_NAME//-/_}_test.out"
+[ "$TEST_EXIT_CODE" -eq 0 ] && echo "Tests completed successfully. Log: $LOG_FILE" || { echo "Tests failed. Log: $LOG_FILE"; exit 1; }
