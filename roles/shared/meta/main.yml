@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  author: jackaltx
+  description: Internal task files shared by the solti_monitoring roles (not applied on its own)
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions: [all]
+    - name: EL
+      versions: [all]
+    - name: Ubuntu
+      versions: [all]
+dependencies: []
