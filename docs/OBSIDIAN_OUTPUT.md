@@ -58,19 +58,8 @@ python3 molecule/shared/obsidian/regenerate_indices.py "$OBSIDIAN_VAULT/monitori
 Runs written before the shared code (`run-<timestamp>.md`, `capabilities_tested`) are still
 indexed.
 
-## Matrix notification
+## Matrix
 
-Verify can post the result to a Matrix room (`molecule/shared/verify/matrix-notify.yml`, module
-`jackaltx.solti_matrix_mgr.matrix_event`; event formats in solti-matrix-mgr's
-`docs/event-schemas.md`):
-
-```bash
-export MATRIX_NOTIFY_ENABLED=true
-export MATRIX_HOMESERVER_URL=https://matrix.example.com
-export MATRIX_ROOM_ID='#test-results:example.com'
-export MATRIX_ACCESS_TOKEN=...
-```
-
-**Currently broken:** `matrix-notify.yml` is a whole playbook but verify includes it as a task
-file, and it still reads the old `all_verify_*` facts. Leave it off until it is rewired to
-read `verify_results`.
+Verify doesn't post to Matrix. A notifier for test results would be one more reader of
+`run.json`, outside the collection. (Lint CI posts to Matrix through solti-matrix-mgr's
+`notify-matrix` workflow; `svc-manage.sh` posts deploys when `SOLTI_MATRIX_LOG` is set.)

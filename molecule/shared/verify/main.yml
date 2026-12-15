@@ -67,7 +67,7 @@
     - name: Start with no results
       ansible.builtin.set_fact:
         all_verify_results: {}  # diagnostics report paths
-        all_verify_failed: {}   # per verify task (matrix-notify)
+        all_verify_failed: {}   # per verify task (set by the verify-*.yml files)
         capability_failed: {}
         capability_details: {}
         capability_errors: {}
@@ -142,11 +142,6 @@
         obsidian_extra_links:
           - {note: preverify-diagnostics, label: Pre-verify diagnostics}
           - {note: postverify-diagnostics, label: Post-verify diagnostics}
-
-    - name: Post verification results to Matrix
-      ansible.builtin.include_tasks:
-        file: matrix-notify.yml
-      when: lookup('env', 'MATRIX_NOTIFY_ENABLED') | default('false') | bool
 
     # .......................................................................
     - name: Final verification check

@@ -282,9 +282,9 @@ for Ansible to connect and test against. See
 ### CI Notifications
 
 Lint and syntax check results post to the `#solti-ci` Matrix room via the shared
-`notify-matrix` workflow from `solti-matrix-mgr`. On main-branch CI failures, an
-`analyze-failure` workflow sends logs to Claude for root-cause analysis and posts
-the result to Matrix.
+`notify-matrix` workflow from `solti-matrix-mgr`. When a workflow fails on `main`,
+`analyze-failure` sends the failed log to Claude for a root-cause analysis and posts it as a
+comment on the pull request (or on the commit).
 
 ### Test Results
 
