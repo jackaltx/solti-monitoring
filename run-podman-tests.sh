@@ -40,7 +40,19 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [ "$PLATFORM" = all ]; then
-    export MOLECULE_PLATFORM_NAME=all
+    # One molecule run per platform (molecule takes MOLECULE_PLATFORM_NAME as a platform
+    # name, so "all" matches nothing), under one run_id; fail if any platform failed.
+    RUN_STARTED="${RUN_STARTED:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+    RUN_ID="${RUN_ID:-solti-monitoring-$(date -u -d "$RUN_STARTED" +%Y%m%dT%H%M%SZ)-$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')}"
+    export RUN_ID RUN_STARTED
+    failed=()
+    for p in $PLATFORMS; do
+        "$0" -p "$p" -c "$CAPABILITIES" || failed+=("$p")
+    done
+    echo
+    echo "=== All platforms (${RUN_ID}) ==="
+    [ ${#failed[@]} -eq 0 ] && { echo "Status: SUCCESS ($PLATFORMS)"; exit 0; }
+    echo "Status: FAILED (${failed[*]})"; exit 1
 elif [[ " $PLATFORMS " == *" $PLATFORM "* ]]; then
     export MOLECULE_PLATFORM_NAME="uut-${PLATFORM}"
 else
