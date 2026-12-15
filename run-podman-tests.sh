@@ -76,10 +76,13 @@ export RUN_ID RUN_STARTED RUN_RECORD_TOOL="run-podman-tests.sh"
     echo
 } | tee "$LOG_FILE"
 
+# venv: the workspace one (../solti-venv, shared by the collections), else a local one
 if [ -d "solti-venv" ]; then
     source solti-venv/bin/activate
+elif [ -d "../solti-venv" ]; then
+    source ../solti-venv/bin/activate
 else
-    echo "solti-venv not found. Run ./prepare-solti-env.sh first"; exit 1
+    echo "No solti-venv here or in ..; create it with ../bin/solti-venv.sh (workspace root)"; exit 1
 fi
 source ~/.secrets/LabProvision 2>/dev/null || true  # LAB_TLD: registry host for the images
 

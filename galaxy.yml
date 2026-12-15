@@ -53,3 +53,4 @@ build_ignore:
   - "roles/shared"
   - "roles/TESTING.template.md"
   - "roles/*/Jacks-README.md"
+  - "*.deprecated"

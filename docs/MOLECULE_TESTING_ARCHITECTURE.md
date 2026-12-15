@@ -102,7 +102,7 @@ MOLECULE_SECURE_LOGGING=false ./run-podman-tests.sh
 ## Debugging
 
 ```bash
-source solti-venv/bin/activate
+source ../solti-venv/bin/activate     # workspace venv (bin/solti-venv.sh at the workspace root)
 export MOLECULE_PLATFORM_NAME=uut-debian12
 molecule create -s podman && molecule prepare -s podman && molecule converge -s podman
 molecule verify -s podman          # repeat as needed
