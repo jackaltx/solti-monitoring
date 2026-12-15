@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The 1.0.1 package left out `roles/shared`, which alloy, loki, telegraf, influxdb and
   influxdb3 include: those roles failed when installed from Galaxy
+  (`roles/shared` now has a README and `meta/main.yml`, which Galaxy's import requires)
 - telegraf: service enabled and started (Fedora/RHEL packages don't enable it)
 - telegraf: inputs collected twice; stale `output-*.conf` files not in `telegraf_outputs` removed
 - influxdb3: token could leak in verify output on failure
