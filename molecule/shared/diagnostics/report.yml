@@ -40,7 +40,7 @@
 
           # {{ report_suffix | title }} Diagnostics
 
-          [[index|← Back to Test Run]]
+          [[{{ obsidian_link_prefix }}runs/{{ obsidian_run_timestamp }}/run-summary|← Test run]]
 
           {{ container_diagnostics }}
         dest: "{{ obsidian_run_dir }}/{{ report_suffix }}-diagnostics.md"

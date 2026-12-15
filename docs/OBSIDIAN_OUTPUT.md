@@ -1,68 +1,59 @@
-# Test Results as Obsidian Vault
+# Test Results: run records and Obsidian notes
 
-Test results are automatically published to an Obsidian-compatible knowledge vault at
-`verify_output/obsidian/`. This creates a browsable wiki of test history with
-cross-linked navigation by time, distribution, and capability.
+Every molecule verify writes two things for each platform:
 
-## Architecture Pattern: Event Sourcing
+- a **run record** (`run.json`): the standard format every consumer reads
+  (`molecule/shared/run-record/SCHEMA.md`);
+- **Obsidian notes**: one note per capability, a run summary and hub notes, for browsing.
 
-- **Test runs are immutable events** (source of truth)
-- **Indices are derived views** (regenerated post-test)
-- **No concurrent writes** (eliminates race conditions with parallel platform runs)
-- **Self-healing** (indices always reflect actual runs)
+The code for both is shared with solti-docker and solti-podman. Its source is
+`jackaltx/molecule-shared/` and `bin/sync-molecule-shared.sh` copies it into
+`molecule/shared/obsidian/` and `molecule/shared/run-record/`, so edit it there, not here.
 
-## File Structure
+## Results
+
+Each capability (`logs`, `metrics`) is one result with `kind: capability`. A capability fails
+if one of its role verify tasks fails, or if its integration checks (`verify-logs.yml`,
+`verify-metrics-v3.yml`) report a failed check. Every capability is verified even after one
+fails; the play fails at the end. To test the failure path:
+
+```bash
+VERIFY_FAIL_CAPABILITY=logs ./run-podman-tests.sh -p debian12
+```
+
+## Where
 
 ```text
-verify_output/obsidian/
-├── README.md                    # Map of Content (navigation hub)
-├── index.md                     # Chronological index (newest first)
-├── Debian-12-Index.md           # Distribution-specific indexes
-├── Rocky-9-Index.md
-├── Ubuntu-24-Index.md
-├── Logs-Capability.md           # Capability-specific indexes
+verify_output/runs/<run_id>/<platform>.json        run record, always local
+
+$OBSIDIAN_VAULT/monitoring/                        when OBSIDIAN_VAULT is a directory
+verify_output/obsidian/                            otherwise
+├── README.md                    map of content: by platform, by capability
+├── index.md                     every run, newest first
+├── Debian-12-Index.md           one per distribution
+├── Logs-Capability.md           one per capability
 ├── Metrics-Capability.md
-└── runs/                        # Immutable test run records
-    └── 2026-03-29-debian12-190008/
-        ├── run-2026-03-29T190008Z.md       # Test run overview
-        ├── logs-capability.md               # Logs verification detail
-        ├── metrics-capability.md            # Metrics verification detail
-        ├── preverify-diagnostics.md         # Pre-test system state
-        └── postverify-diagnostics.md        # Post-test system state
+└── runs/<date>-<distro>-<time>/ write once, never changed
+    ├── run-summary.md
+    ├── logs-capability.md       result, failing task, and the verify output (collapsed)
+    ├── metrics-capability.md
+    ├── preverify-diagnostics.md
+    └── postverify-diagnostics.md
 ```
 
-## Usage
+`OBSIDIAN_VAULT` is the mount of the vault's root (one per machine), e.g. `/opt/obsidian_vault`;
+notes go into its `monitoring/` folder. `OBSIDIAN_ENABLED=false` turns the notes off; the run
+record is always written.
 
-1. Open `verify_output/obsidian/` as an Obsidian vault
-2. Start at `README.md` (Map of Content) or `index.md` for chronological view
-3. Use distribution indexes (e.g., `Debian-12-Index.md`) to filter by OS
-4. Use capability indexes (`Logs-Capability.md`, `Metrics-Capability.md`) to filter by stack
-5. Wiki-style links connect runs ↔ capabilities ↔ indexes
+## Hub notes
 
-## How It Works
-
-**Step 1 — Test execution creates immutable run records.**
-During `molecule verify`, each test writes its own `runs/{timestamp}/` directory.
-No shared files are written during the test phase, so parallel platform runs
-(e.g. Debian + Rocky + Ubuntu simultaneously) never conflict.
-
-**Step 2 — Post-test index regeneration.**
-After all tests complete, `bin/regenerate-obsidian-indices.sh` scans run records
-and rebuilds all index files from scratch. If an index gets corrupted or runs are
-pruned, regenerate at any time:
+The hub notes are rebuilt after every run from the notes in `runs/` by
+`molecule/shared/obsidian/regenerate_indices.py`. To rebuild them by hand:
 
 ```bash
-./bin/regenerate-obsidian-indices.sh verify_output/obsidian
+python3 molecule/shared/obsidian/regenerate_indices.py "$OBSIDIAN_VAULT/monitoring" \
+    --collection solti-monitoring --prefix monitoring/
 ```
 
-## NFS Sync (Optional)
-
-To sync results to an Obsidian vault on NFS after each test run:
-
-```bash
-source bin/setup-nfs-sync.sh   # sets OBSIDIAN_SYNC_ENABLED, NFS mount path, SSH host
-./run-podman-tests.sh           # runs tests, then syncs automatically
-```
-
-The sync uses rsync to the NFS mount and fixes remote ownership via SSH — no local
-sudo required.
+Runs written before the shared code (`run-<timestamp>.md`, `capabilities_tested`) are still
+indexed.

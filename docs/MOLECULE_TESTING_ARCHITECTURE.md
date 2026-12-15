@@ -83,7 +83,6 @@ monitoring_capabilities:
         - verify-collecting.yml    # Data collection validation
 
     verify_tasks:
-      - verify-metrics.yml         # InfluxDB v2 integration
       - verify-metrics-v3.yml      # InfluxDB v3 integration
 
     service_names:
@@ -448,7 +447,6 @@ telgraf2influxdb_configs:
 ```
 
 **Separate Verification**:
-- `verify-metrics.yml` - Tests InfluxDB v2 integration
 - `verify-metrics-v3.yml` - Tests InfluxDB v3 integration
 
 Each runs independently and reports success/failure separately.
