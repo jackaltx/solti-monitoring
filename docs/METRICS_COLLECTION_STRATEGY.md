@@ -1,32 +1,42 @@
 # Metrics Collection Strategy
 
-## Current Architecture
+## Rule: Alloy = logs, Telegraf = metrics
 
-**Separation of Concerns:**
-- **Alloy + Loki** = Security logs (long-term storage, search, security events)
-- **Telegraf + InfluxDB** = Performance metrics (time-series, dashboards, trends)
+- **Alloy → Loki**: logs. Journald and log files, classified and labeled (security events,
+  mail, DNS, web, VPN), stored for search and long retention.
+- **Telegraf → InfluxDB 3**: metrics. Time series for dashboards and trends.
 
-## Current State (as of 2025-12-31)
+Alloy runs on every host anyway, so collecting metrics with it too is tempting. That was
+built (Alloy `stage.metrics` deriving metrics from logs) and reverted: the pipelines were hard
+to debug (selector syntax errors appeared only at runtime) and it mixed the log path with the
+metrics path. Keep them separate.
 
-### Alloy (Running on fleur)
-- **Purpose**: Collect and forward logs to Loki
-- **Sources**:
-  - Journald (mail, bind9, wireguard, system)
-  - Log files (Apache, ISPConfig, Fail2ban, Gitea)
-- **Processing**: Classification, parsing, filtering
-- **Destination**: Loki on monitor11 (via WireGuard)
-- **Metrics Endpoint**: http://127.0.0.1:12345/metrics (Alloy internal metrics only)
+## Monitoring Alloy itself
 
-### Telegraf (Placeholder)
-- **Infrastructure**: Ready but not deployed on fleur
-- **Template Available**: `roles/telegraf/templates/inputs/prometheus-alloy.conf.j2`
-- **Capability**: Can scrape Alloy's Prometheus endpoint
-- **Currently Collecting**: Alloy's built-in operational metrics (component status, pipeline stats)
+Alloy exposes its own Prometheus metrics on port 12345 (`alloy_custom_args` default:
+`--server.http.listen-addr=0.0.0.0:12345`). Telegraf can scrape them:
 
-## Future Possibilities
+```yaml
+telegraf_scrape_alloy: true
+alloy_server_listen_addr: "127.0.0.1:12345"   # scrape target; this is the default
+```
 
-### Option 1: Native Bind9 Metrics (Recommended)
-Use Telegraf's `inputs.bind` plugin to directly query Bind9's statistics channel:
+Useful series:
+
+- `alloy_build_info`: version
+- `alloy_component_controller_running_components`: component health
+- `loki_process_dropped_lines_total`: lines dropped while processing
+- `loki_write_sent_entries_total`: lines sent to Loki
+
+## Metrics from a service that also logs (example: Bind9)
+
+Three ways to get DNS metrics:
+
+| Option | How | Verdict |
+| --- | --- | --- |
+| Telegraf `inputs.bind` | Query Bind9's statistics channel | **Use this**: maintained plugin, full stats (queries, cache, zones, memory). Needs `statistics-channels` in `named.conf` (localhost only). |
+| Alloy `stage.metrics` | Derive metrics from the logs Alloy already collects | Tried, reverted (see above). |
+| LogQL | `sum(rate({service_type="dns", event_type="query"}[5m])) by (query_type)` | Fine for ad-hoc questions; too slow for live dashboards on large log volumes. |
 
 ```toml
 [[inputs.bind]]
@@ -35,85 +45,11 @@ Use Telegraf's `inputs.bind` plugin to directly query Bind9's statistics channel
   gather_views = true
 ```
 
-**Pros:**
-- Battle-tested, maintained by Telegraf team
-- Direct access to Bind9's full stats (queries, cache, zones, memory)
-- No complex log parsing required
-- Separate from security log pipeline
+The same reasoning applies to other services: prefer the service's own metrics interface
+through Telegraf, and keep Alloy for its logs.
 
-**Cons:**
-- Requires enabling Bind9 statistics-channels in named.conf
-- Another port to manage (though localhost-only)
+## Related files
 
-### Option 2: Alloy Custom Metrics (Attempted)
-Parse Bind9 logs in Alloy using `stage.metrics` to generate Prometheus metrics:
-
-**Status**: Attempted but encountered runtime errors
-- Config validation passed
-- Runtime pipeline creation failed
-- Error: "invalid selector syntax for match stage"
-- Root cause unclear - might be Jinja2/Alloy interaction
-
-**Pros:**
-- Single data source (logs already collected)
-- Granular control over what's measured
-- No additional Bind9 configuration
-
-**Cons:**
-- Complex template management
-- Harder to debug
-- Mixes security (logs) and performance (metrics) concerns
-
-### Option 3: LogQL Aggregation
-Query Loki directly for metrics using LogQL:
-
-```logql
-sum(rate({service_type="dns", event_type="query"}[5m])) by (query_type)
-```
-
-**Pros:**
-- No additional collection infrastructure
-- Flexible ad-hoc queries
-- Already have the data
-
-**Cons:**
-- Query performance on large log volumes
-- Not optimized for real-time dashboards
-- Loki is for logs, not metrics aggregation
-
-## Recommendation
-
-For Bind9 DNS metrics, use **Option 1: Native Bind9 plugin**
-
-1. Enable Bind9 statistics channel in named.conf
-2. Deploy Telegraf role to fleur
-3. Configure `inputs.bind` plugin
-4. Metrics flow to InfluxDB on monitor11
-5. Build Grafana dashboards
-
-Keep Alloy focused on security log collection and processing. This maintains clean separation between logs (security/audit) and metrics (performance/trends).
-
-## Implementation Notes
-
-### Telegraf Scraping Alloy (Available)
-The infrastructure exists to scrape Alloy's internal metrics:
-
-```yaml
-# In inventory or playbook vars
-telegraf_scrape_alloy: true
-alloy_server_listen_addr: "127.0.0.1:12345"
-```
-
-This gives you Alloy operational metrics like:
-- `alloy_build_info` - Version information
-- `alloy_component_controller_running_components` - Component health
-- `loki_process_dropped_lines_total` - Log processing stats
-- `loki_write_sent_entries_total` - Logs forwarded to Loki
-
-Useful for monitoring the monitoring system itself.
-
-## Related Files
-
-- Telegraf scraper template: `roles/telegraf/templates/inputs/prometheus-alloy.conf.j2`
-- Telegraf task: `roles/telegraf/tasks/telegrafd-inputs-setup.yml`
-- Alloy Bind9 classifier: `roles/alloy/templates/classifiers/bind9-journal-classifier.alloy.j2`
+- `roles/telegraf/templates/inputs/prometheus-alloy.conf.j2`: Alloy scraper
+- `roles/telegraf/tasks/telegrafd-inputs-setup.yml`: input setup
+- `roles/alloy/templates/classifiers/bind9-journal-classifier.alloy.j2`: Bind9 log classifier

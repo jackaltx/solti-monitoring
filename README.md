@@ -267,16 +267,17 @@ alloy_monitor_bind9: true
 
 ### Molecule Framework
 
-Multiple test scenarios are available for comprehensive verification:
+Three scenarios share the same converge roles and verify:
 
-- **GitHub**: CI-focused testing with Docker containers (3-platform matrix: Debian 12, Rocky 9, Ubuntu 24)
-- **Podman**: Local container-based testing
-- **Proxmox**: Full stack VM-based testing (4 distributions: Debian 12/13, Rocky 9/10)
+- **podman**: local systemd containers (Debian 12/13, Rocky 9, Ubuntu 24)
+- **proxmox-clone**: a fresh Proxmox VM per run (Debian 12/13, Rocky 9/10), destroyed afterwards
+- **github**: CI containers on the GitHub runner (main and PRs to main)
 
 Container images are factory-default SSH containers sourced from the
 [`testing-containers`](https://github.com/jackaltx/testing-containers) repo
-(Debian 12/13, Rocky 9/10, Ubuntu 24) and published to GHCR. They are minimal
-by design — just enough for Ansible to connect and test against.
+(Debian 12/13, Rocky 9/10, Ubuntu 24). They are minimal by design — just enough
+for Ansible to connect and test against. See
+[docs/MOLECULE_TESTING_ARCHITECTURE.md](docs/MOLECULE_TESTING_ARCHITECTURE.md).
 
 ### CI Notifications
 
@@ -285,53 +286,32 @@ Lint and syntax check results post to the `#solti-ci` Matrix room via the shared
 `analyze-failure` workflow sends logs to Claude for root-cause analysis and posts
 the result to Matrix.
 
-### Test Results as Obsidian Vault
+### Test Results
 
-Test results are automatically collected into an Obsidian-compatible vault at
-`verify_output/obsidian/`. Each test run writes immutable records (run overview,
-capability results, pre/post diagnostics); a post-test script regenerates
-cross-linked indexes by distribution and capability. Open the directory as an
-Obsidian vault to navigate test history via wiki-style links and graph view.
-
-See [docs/OBSIDIAN_OUTPUT.md](docs/OBSIDIAN_OUTPUT.md) for structure, NFS sync,
-and index regeneration details.
+Every verify writes a run record (`verify_output/runs/<run_id>/<platform>.json`) and
+Obsidian notes: one per capability, a run summary, and hub pages by platform and capability.
+See [docs/OBSIDIAN_OUTPUT.md](docs/OBSIDIAN_OUTPUT.md).
 
 ### Running Tests
 
 #### Podman Tests (Fast, Local)
 
 ```bash
-# All platforms (Debian, Rocky, Ubuntu)
-./run-podman-tests.sh
-
-# Single platform testing
-MOLECULE_PLATFORM_NAME=uut-ct0 ./run-podman-tests.sh  # Debian
-MOLECULE_PLATFORM_NAME=uut-ct1 ./run-podman-tests.sh  # Rocky
-MOLECULE_PLATFORM_NAME=uut-ct2 ./run-podman-tests.sh  # Ubuntu
-
-# Test specific capabilities
-MOLECULE_CAPABILITIES=logs ./run-podman-tests.sh      # Loki/Alloy only
-MOLECULE_CAPABILITIES=metrics ./run-podman-tests.sh   # InfluxDB/Telegraf only
+./run-podman-tests.sh                      # Debian 12, logs + metrics
+./run-podman-tests.sh -p rocky9 -c logs    # one platform, one capability
+./run-podman-tests.sh -p all               # every platform
 ```
 
 #### Proxmox Tests (Full VMs)
 
-**VM Template Requirements:**
-
-- Minimum 8 CPU cores
-- Minimum 16GB RAM
-- Note: Cloning process does not modify template resource allocation
-
 ```bash
-# All distros (Rocky9, Rocky10, Debian12, Debian13)
-./run-proxmox-tests.sh
-
-# Single distro testing
-PROXMOX_DISTRO=rocky9 ./run-proxmox-tests.sh
-PROXMOX_DISTRO=rocky10 ./run-proxmox-tests.sh
-PROXMOX_DISTRO=debian12 ./run-proxmox-tests.sh
-PROXMOX_DISTRO=debian13 ./run-proxmox-tests.sh
+./run-proxmox-tests.sh                          # Debian 12
+./run-proxmox-tests.sh -d rocky10               # debian12, debian13, rocky9, rocky10
+./run-proxmox-tests.sh -n <slot> -d debian13    # a second slot runs in parallel
 ```
+
+A slot (node, VMID, IP, size) comes from a private file named by `CLONE_SLOTS_FILE`; see
+`molecule/proxmox-clone/clone-slots.example.yml`.
 
 ### Verification System
 
