@@ -5,11 +5,12 @@ dependency:
     requirements-file: ${MOLECULE_EPHEMERAL_DIRECTORY}/requirements.yml
     ignore-errors: true
 
+# default driver: create/destroy are our own playbooks (molecule 26 only allows the
+# podman driver's platform keys; ours are read by ../shared/podman/create.yml)
 driver:
-  name: podman
+  name: default
   options:
     managed: true
-    platform_name: ${MOLECULE_PLATFORM_NAME:-all}
 
 # these are the customized instances build by my test_containers repos.
 # These should have a running systemd, prepared ssh, with enough tooling
@@ -18,7 +19,7 @@ driver:
 # - I did not create the base image, only added layers.
 #
 platforms:
-  - name: "uut-ct0"
+  - name: "uut-debian12"
     image: "gitea.{{ domain }}/jackaltx/testing-containers/debian-ssh:12"
     network: "monitoring-net"
     command: "/sbin/init"
@@ -31,7 +32,7 @@ platforms:
     ssh_user: "jackaltx"
     connection: ssh
 
-  - name: "uut-ct1"
+  - name: "uut-rocky9"
     image: "gitea.{{ domain }}/jackaltx/testing-containers/rocky-ssh:9"
     network: "monitoring-net"
     command: "/sbin/init"
@@ -44,7 +45,7 @@ platforms:
     ssh_user: "jackaltx"
     connection: ssh
 
-  - name: "uut-ct2"
+  - name: "uut-ubuntu24"
     image: "gitea.{{ domain }}/jackaltx/testing-containers/ubuntu-ssh:24"
     network: "monitoring-net"
     command: "/sbin/init"
@@ -57,7 +58,7 @@ platforms:
     ssh_user: "jackaltx"
     connection: ssh
 
-  - name: "uut-ct3"
+  - name: "uut-debian13"
     image: "gitea.{{ domain }}/jackaltx/testing-containers/debian-ssh:13"
     network: "monitoring-net"
     command: "/sbin/init"
