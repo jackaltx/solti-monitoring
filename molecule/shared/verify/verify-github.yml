@@ -4,7 +4,7 @@
   shell: "lsof -p $(pidof {{ item }})"
   register: process_info
   loop:
-    - influxd
+    - influxdb3
     - telegraf
     - loki
     - alloy
@@ -27,7 +27,7 @@
   command: "journalctl -u {{ item }} --since '5 minutes ago'"
   register: service_logs
   loop:
-    - influxdb
+    - influxdb3-core
     - telegraf
     - loki
     - alloy
@@ -56,21 +56,21 @@
         commit: "{{ lookup('pipe', 'git rev-parse HEAD') }}"
         status: "{{ lookup('pipe', 'git status --porcelain') | default('clean', true) }}"
       services:
-        influxdb:
-          state: "{{ ansible_facts.services['influxdb.service'].state }}"
-          port: 8086
+        influxdb3:
+          state: "{{ (ansible_facts.services['influxdb3-core.service'] | default({'state': 'missing'})).state }}"
+          port: 8181
         telegraf:
-          state: "{{ ansible_facts.services['telegraf.service'].state }}"
+          state: "{{ (ansible_facts.services['telegraf.service'] | default({'state': 'missing'})).state }}"
           port: null
         loki:
-          state: "{{ ansible_facts.services['loki.service'].state }}"
+          state: "{{ (ansible_facts.services['loki.service'] | default({'state': 'missing'})).state }}"
           port: 3100
         alloy:
-          state: "{{ ansible_facts.services['alloy.service'].state }}"
+          state: "{{ (ansible_facts.services['alloy.service'] | default({'state': 'missing'})).state }}"
           port: null
       data_ingestion:
-        influxdb: "{{ metrics_test_results | default('No data') }}"
-        loki: "{{ logs_test_results | default('No data') }}"
+        influxdb3: "{{ capability_details.metrics | default('No data') }}"
+        loki: "{{ capability_details.logs | default('No data') }}"
       logs: "{{ service_logs.results }}"
       processes: "{{ process_info.results | default([]) }}"
 
