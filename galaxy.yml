@@ -35,6 +35,7 @@ build_ignore:
   - ".pytest_cache"
   - ".github"
   - ".claude"
+  - "CLAUDE.md"
   - ".ansible"
   - "molecule"
   - "docs"
