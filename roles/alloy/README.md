@@ -122,6 +122,9 @@ alloy_monitor_wg: false               # WireGuard logs
 alloy_monitor_gitea: false            # Gitea logs
 alloy_monitor_caddy: false            # Caddy access logs (file-based JSON)
 alloy_monitor_caddy_journal: false    # Caddy TLS/system logs (journald)
+alloy_monitor_traefik: false          # Traefik JSON access log (alloy_traefik_access_log)
+alloy_traefik_access_log: ""          # host path of Traefik's accessLog.filePath
+alloy_traefik_track_entrypoints: []   # entrypoints whose client IP is kept as a label, e.g. [tunnel]
 alloy_monitor_matrix_synapse: false   # Matrix Synapse homeserver logs
 alloy_monitor_ufw: false              # UFW firewall logs
 

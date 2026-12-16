@@ -159,6 +159,10 @@ loki.source.journal "read" {
 {% include 'caddy.alloy.j2' %}
 {% endif %}
 
+{% if alloy_monitor_traefik | default(false) %}
+{% include 'traefik.alloy.j2' %}
+{% endif %}
+
 {% if alloy_monitor_matrix_synapse | default(false) %}
 {% include 'matrix-synapse.alloy.j2' %}
 {% endif %}

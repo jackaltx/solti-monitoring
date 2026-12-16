@@ -1,0 +1,166 @@
+// =======================================================================================
+// Traefik access log collection (JSON access log, one file)
+//
+// Source: alloy_traefik_access_log (Traefik's accessLog.filePath on the host, e.g. a
+// bind-mounted Stacks/traefik/log/access.log). Alloy reads it through a group
+// (alloy_additional_groups), since the directory should not be world-readable.
+//
+// Labels (indexed in Loki):
+// - service_type: traefik
+// - entrypoint: Traefik entrypoint (websecure, web, extra ones such as "tunnel")
+// - router: Traefik router name (e.g. grafana-tunnel@docker)
+// - method, status, status_class (2xx..5xx), is_error
+// - path_category: public_dashboard | public_api | static | grafana_api | login | other
+// - client_ip: only for the entrypoints in alloy_traefik_track_entrypoints, and for errors
+//
+// Full paths, durations and sizes stay in the log line, not in labels.
+//
+// Example queries:
+// {service_type="traefik", entrypoint="tunnel"}
+// {service_type="traefik", entrypoint="tunnel", client_ip!="10.10.0.1"}    // unexpected source
+// {service_type="traefik", is_error="true"} | json | line_format "{{ '{{' }}.RequestPath{{ '}}' }}"
+
+local.file_match "traefik_access" {
+  path_targets = [{
+    __address__ = "localhost",
+    __path__    = "{{ alloy_traefik_access_log }}",
+    hostname    = "{{ ansible_facts.fqdn }}",
+    job         = "traefik",
+  }]
+}
+
+loki.process "traefik_access" {
+  forward_to = [{{ alloy_loki_endpoints | map(attribute='label') | map('regex_replace', '^(.*)$', 'loki.write.\\1.receiver') | join(', ') }}]
+
+  stage.static_labels {
+    values = {
+      service_type = "traefik",
+    }
+  }
+
+  stage.json {
+    expressions = {
+      timestamp  = "time",
+      client_ip  = "ClientHost",
+      method     = "RequestMethod",
+      path       = "RequestPath",
+      status     = "DownstreamStatus",
+      entrypoint = "entryPointName",
+      router     = "RouterName",
+    }
+  }
+
+  stage.timestamp {
+    source = "timestamp"
+    format = "RFC3339"
+  }
+
+  stage.labels {
+    values = {
+      method     = null,
+      status     = null,
+      entrypoint = null,
+      router     = null,
+      path       = null,
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Status class
+  stage.match {
+    selector = "{status=~\"2..\"}"
+    stage.static_labels {
+      values = { status_class = "2xx", is_error = "false" }
+    }
+  }
+  stage.match {
+    selector = "{status=~\"3..\"}"
+    stage.static_labels {
+      values = { status_class = "3xx", is_error = "false" }
+    }
+  }
+  stage.match {
+    selector = "{status=~\"4..\"}"
+    stage.static_labels {
+      values = { status_class = "4xx", is_error = "true" }
+    }
+  }
+  stage.match {
+    selector = "{status=~\"5..\"}"
+    stage.static_labels {
+      values = { status_class = "5xx", is_error = "true" }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Path category (the later matches win)
+  stage.static_labels {
+    values = { path_category = "other" }
+  }
+  stage.match {
+    selector = "{path=~\"/api/.*\"}"
+    stage.static_labels {
+      values = { path_category = "grafana_api" }
+    }
+  }
+  stage.match {
+    selector = "{path=~\"/login.*|/logout.*\"}"
+    stage.static_labels {
+      values = { path_category = "login" }
+    }
+  }
+  stage.match {
+    selector = "{path=~\"/public/.*\"}"
+    stage.static_labels {
+      values = { path_category = "static" }
+    }
+  }
+  stage.match {
+    selector = "{path=~\"/api/public/.*\"}"
+    stage.static_labels {
+      values = { path_category = "public_api" }
+    }
+  }
+  stage.match {
+    selector = "{path=~\"/public-dashboards/.*\"}"
+    stage.static_labels {
+      values = { path_category = "public_dashboard" }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Client IP: extracted for every line, but a label only for the tracked entrypoints (a door:
+  // every source matters) and for errors
+{% for ep in alloy_traefik_track_entrypoints %}
+  stage.match {
+    selector = "{entrypoint=\"{{ ep }}\"}"
+    stage.static_labels {
+      values = { track_client = "true" }
+    }
+  }
+{% endfor %}
+  stage.match {
+    selector = "{is_error=\"true\"}"
+    stage.static_labels {
+      values = { track_client = "true" }
+    }
+  }
+  stage.match {
+    selector = "{track_client=\"true\"}"
+    stage.labels {
+      values = { client_ip = null }
+    }
+  }
+
+  stage.label_drop {
+    values = [
+      "path",          // full paths stay in the line
+      "track_client",  // internal marker
+    ]
+  }
+}
+
+loki.source.file "traefik_access" {
+  targets    = local.file_match.traefik_access.targets
+  forward_to = [loki.process.traefik_access.receiver]
+}

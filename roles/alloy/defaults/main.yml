@@ -32,6 +32,9 @@ alloy_monitor_ufw: false
 alloy_monitor_caddy: false              # File-based Caddy access logs
 alloy_monitor_caddy_journal: false      # Journald-based Caddy TLS/system logs
 alloy_monitor_matrix_synapse: false     # File-based Matrix Synapse logs
+alloy_monitor_traefik: false            # Traefik JSON access log (alloy_traefik_access_log)
+alloy_traefik_access_log: ""            # host path of Traefik's accessLog.filePath (required when on)
+alloy_traefik_track_entrypoints: []     # entrypoints whose client IP is kept as a label (e.g. [tunnel])
 
 # Filtering options - reduce journald noise
 alloy_filter_cron_noise: false
