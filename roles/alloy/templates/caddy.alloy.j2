@@ -100,6 +100,7 @@ loki.process "caddy_access" {
     values = {
       method      = null,
       status      = null,
+      uri         = null,   // needed by the path and security selectors below; dropped at the end
       proto       = null,
       vhost       = null,
       tls_version = null,
@@ -173,7 +174,7 @@ loki.process "caddy_access" {
   }
 
   stage.match {
-    selector = "{uri=~\"/_matrix/media/.*\"}"
+    selector = "{uri=~\"/_matrix/(media|client/v1/media)/.*\"}"   // legacy + authenticated media (later match wins over matrix_client)
     stage.static_labels {
       values = {
         path_category = "matrix_media",
@@ -260,7 +261,7 @@ loki.process "caddy_access" {
 
   // Drop successful health checks
   stage.match {
-    selector = "{method=\"GET\", uri=~\".*(/health|/status).*\", status=~\"2..\"}"
+    selector = "{method=\"GET\", uri=~\"/health|/health[?].*\", status=~\"2..\"}"   // not /status: Matrix presence paths end in /status
     action   = "drop"
   }
 
@@ -293,7 +294,7 @@ loki.process "caddy_access" {
 
   // Keep client IP for tracked events
   stage.match {
-    selector = "{track_client=\"true\", client_ip!=\"\"}"
+    selector = "{track_client=\"true\"}"   // client_ip is extracted, not a label, until here
     stage.labels {
       values = {
         client_ip = null,
